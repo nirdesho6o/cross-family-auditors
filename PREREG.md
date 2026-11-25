@@ -111,3 +111,7 @@ For the majority-vote set, compute (a) the observed balanced accuracy of the maj
 ## 11. Deviations
 
 Any change made after this commit is listed here with its date and reason. Analyses not listed in this document are reported as exploratory.
+
+- **2026-11-24. Dry run:** before the PREREG commit, a 5-case glm-5.2 dry run displayed verdicts alongside labels (5/5 matched). These responses are reused in the main run (identical settings).
+- **2026-11-24. Answerability check:** §2 specified an author hand-check of ≥20 labels. Actual: a third model labeller adjudicated the 21-case check sample (22 incl. AXK049); the author reviewed the 5 flagged cases (PBSBXP, NQHFE7, 46VJ8J, 4HZP4SCB, 9PB7V3) and agreed with all. Builder–agent agreement 36/44, kappa 0.52; all disagreements were yes vs borderline. Final BFCL counts: 34 yes / 7 borderline / 3 no.
+- **2026-11-25. Output-cap invalids:** 13 BFCL responses hit the 8,192-token cap with empty answers (glm-5.2: 6, glm-5.3-flash: 6, qwen3.5-397b: 1); both GLM models capped on SEP55BPR and 8M3E8Z. Because invalid counts as error in the primary analysis, shared cap-outs can inflate within-GLM error correlation. Declared before seeing accuracy: (a) the primary analysis is unchanged; (b) the exclude-invalid analysis is reported alongside it for every P1 result; (c) exploratory: the 13 capped responses are re-run with a 32,768-token cap into a separate results file, and P1 is reported with and without these re-runs.
