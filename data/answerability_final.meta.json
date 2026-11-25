@@ -1,0 +1,36 @@
+{
+ "benchmark": "bfcl",
+ "n": 44,
+ "method": "two independent model labellers (builder prior, fresh agent); a third model labeller adjudicated the 21-case check sample (22 incl. AXK049); the author reviewed the 5 flagged cases and agreed with all.",
+ "frozen": "2026-11-24",
+ "attribution_corrected": "2026-11-25 (labels unchanged; see PREREG.md section 11)",
+ "n_model_adjudicated": 22,
+ "author_reviewed_cases": [
+  "cas_01M3QSRT005CFGW4WA4HZP4SCB",
+  "cas_01M3QSRT009P22QCQN7M46VJ8J",
+  "cas_01M3QSRT00CF39JSH00ENQHFE7",
+  "cas_01M3X2ZCT5VS63TNWTGA9PB7V3",
+  "cas_01M3X31MHR7TEY2N105MPBSBXP"
+ ],
+ "author_review_outcome": "agreed with all 5",
+ "sha256": "0ae97ce2b2554c93477041b5349a1d74bb67cb3525a13ec39fd16d3c91226930",
+ "final_counts": {
+  "yes": 34,
+  "borderline": 7,
+  "no": 3
+ },
+ "builder_agent_agreement": {
+  "agree": 36,
+  "n": 44,
+  "observed": 0.8182,
+  "expected": 0.6229,
+  "cohen_kappa": 0.5178,
+  "confusion_builder_x_agent": {
+   "borderline|borderline": 3,
+   "borderline|yes": 6,
+   "no|no": 3,
+   "yes|borderline": 2,
+   "yes|yes": 30
+  }
+ }
+}
