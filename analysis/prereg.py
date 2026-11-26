@@ -1,0 +1,228 @@
+"""Pre-registered analyses (PREREG.md sections 5, 7, 8), computed on a Dataset.
+
+Populations are chosen by the caller (answerable vs all cases; benchmarks). Within a population:
+  - FAIL class = cases with intended verdict FAIL; PASS class likewise.
+  - Errors: invalid = error (primary) or invalid excluded (secondary), see Dataset.errors.
+  - CIs: findings-level bootstrap (primary) and case-level bootstrap (secondary), percentile 95%.
+Every result carries n cases, n findings and error counts.
+
+Interpretation choices the PREREG text leaves open are named in INTERPRETATIONS and reported with
+the results (they are not decided silently).
+"""
+import itertools
+import math
+import statistics
+
+import numpy as np
+
+from analysis import core
+
+INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless marked "builder's reading"
+    "p1_cross_pairs": "cross-family pairs = the 10 pairs among the majority-vote set",
+    "p1_cross_mean": "cross-family mean excludes pairs failing the saturation rule (listed); the inclusive mean is also "
+                     "reported. Which pairs pass is decided on the full data and held fixed in the bootstrap (builder's reading)",
+    "p1_median_test": "median comparisons use point estimates; the median is over the cross pairs in the (exclusive) mean "
+                      "(builder's reading)",
+    "p1_categories": "saturation fails for a same-family pair -> inconclusive; point estimate <= 0 or < 0.05 -> refuted; "
+                     "CI excludes 0 and both same pairs > median -> supported; CI excludes 0 and exactly one -> partially "
+                     "supported; CI includes 0 (estimate >= 0.05) -> inconclusive; CI excludes 0 and neither -> not supported",
+    "pilot": "BFCL alone is a descriptive pilot: no verdicts are issued",
+    "p2_invalid_vote": "primary: an invalid answer is a vote for the wrong verdict; cases where a majority-set model has "
+                       "no response are dropped. Exclude-invalid secondary: majority over the valid votes; ties are "
+                       "dropped and counted (builder's reading; the tie rule was not specified)",
+    "p2_decision": "supported if a-b <= 0.5*(c-b) and the observed-gain CI upper bound < c-b; refuted if that upper "
+                   "bound >= c-b; otherwise inconclusive (c-b is the point estimate)",
+    "p3_recall": "FAIL-class recall = 1 - FAIL-class error rate (invalid = error in the primary analysis)",
+    "undefined_phi": "phi is undefined when a model's errors are constant on the cases; such resamples are "
+                     "dropped from the CI and their share is reported",
+}
+
+
+def _cls(ds, cls):
+    return ds.subset(ds.labels == cls)
+
+
+def pair_result(ds, a, b, cls, th, invalid="error", null=True):
+    """Phi, kappa, CIs, shuffled baseline and saturation for one pair within one class."""
+    d = _cls(ds, cls)
+    ea, eb = d.errors(a, invalid), d.errors(b, invalid)
+    both = ~(np.isnan(ea) | np.isnan(eb))
+    nb = th["n_boot"] or 0
+    out = {"pair": [a, b], "class": cls, "invalid": invalid,
+           "n_cases": int(both.sum()), "n_findings": int(len(np.unique(d.findings[both]))),
+           "errors_a": int(np.nansum(ea[both])), "errors_b": int(np.nansum(eb[both])),
+           "phi": core.phi(ea, eb), "kappa": core.kappa(ea, eb)}
+    smin = th["saturation_min_errors"]
+    out["saturation_ok"] = None if smin is None else (out["errors_a"] >= smin and out["errors_b"] >= smin)
+    if nb:
+        stat = lambda idx: core.phi(ea[idx], eb[idx])
+        out["ci_findings"] = core.ci(core.bootstrap(stat, len(ea), d.findings, nb, th["seed"], "findings"))
+        out["ci_cases"] = core.ci(core.bootstrap(stat, len(ea), d.findings, nb, th["seed"], "cases"))
+        if null:
+            out["shuffled_null"] = core.shuffled_null(ea, eb, nb, th["seed"])
+    return out
+
+
+def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
+    """P1: mean phi of the same-family pairs minus mean phi of the cross-family pairs (FAIL class)."""
+    cross = list(itertools.combinations(majority, 2))
+    d = _cls(ds, cls)
+    E = {m: d.errors(m, invalid) for m in set(majority) | {x for p in same_pairs for x in p}}
+
+    same = [pair_result(ds, a, b, cls, th, invalid, null=True) for a, b in same_pairs]
+    crossr = [pair_result(ds, a, b, cls, th, invalid, null=True) for a, b in cross]
+    kept = [tuple(r["pair"]) for r in crossr if r["saturation_ok"] is not False]   # exclusive set (fixed)
+
+    def make_stat(pairs):
+        def stat(idx):
+            sp = [core.phi(E[a][idx], E[b][idx]) for a, b in same_pairs]
+            cpf = [x for x in (core.phi(E[a][idx], E[b][idx]) for a, b in pairs) if math.isfinite(x)]
+            if any(not math.isfinite(x) for x in sp) or not cpf:
+                return math.nan
+            return float(np.mean(sp) - np.mean(cpf))
+        return stat
+
+    allidx = np.arange(len(d.case_ids))
+    phis = lambda pairs: [r["phi"] for r in crossr if tuple(r["pair"]) in pairs and math.isfinite(r["phi"])]
+    kp, ap = phis(set(kept)), phis(set(cross))
+    res = {"class": cls, "invalid": invalid, "same_pairs": same, "cross_pairs": crossr,
+           "n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
+           "mean_same": float(np.mean([r["phi"] for r in same])) if all(math.isfinite(r["phi"]) for r in same) else math.nan,
+           "mean_cross": float(np.mean(kp)) if kp else math.nan, "n_cross_defined": len(kp), "n_cross": len(cross),
+           "median_cross": float(statistics.median(kp)) if kp else math.nan,
+           "cross_failing_saturation": [r["pair"] for r in crossr if r["saturation_ok"] is False],
+           "mean_cross_inclusive": float(np.mean(ap)) if ap else math.nan}
+    res["difference"] = make_stat(kept)(allidx) if kept else math.nan
+    res["difference_inclusive"] = make_stat(cross)(allidx)
+    if th["n_boot"]:
+        if kept:
+            res["ci_findings"] = core.ci(core.bootstrap(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+            res["ci_cases"] = core.ci(core.bootstrap(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "cases"))
+        res["ci_findings_inclusive"] = core.ci(core.bootstrap(make_stat(cross), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+    res["decision"], res["decision_reason"] = p1_decision(res, th, pilot)
+    return res
+
+
+def p1_decision(r, th, pilot=False):
+    """Categories fixed in PREREG.md section 11 (2026-11-26). In pilot mode no verdict is issued."""
+    if pilot and th.get("pilot_no_verdicts", True):
+        return "no verdict (descriptive pilot)", "BFCL alone is a descriptive pilot (PREREG section 11)"
+    if th["saturation_min_errors"] is None:
+        return "threshold not set", "saturation_min_errors is not set"
+    if any(s["saturation_ok"] is not True for s in r["same_pairs"]):
+        return "inconclusive", "saturation rule fails for a same-family pair"
+    diff = r["difference"]
+    if not math.isfinite(diff):
+        return "inconclusive", "difference undefined (no cross-family pair passes saturation, or phi undefined)"
+    t = th["p1_refute_point_threshold"]
+    if diff <= 0:
+        return "refuted", "point estimate <= 0"
+    if t is None:
+        return "threshold not set", "p1_refute_point_threshold is not set"
+    if diff < t:
+        return "refuted", f"point estimate < {t}"
+    if "ci_findings" not in r:
+        return "threshold not set", "n_boot is not set (no CI)"
+    lo, hi = r["ci_findings"]["lo"], r["ci_findings"]["hi"]
+    if lo <= 0 <= hi:
+        return "inconclusive", f"CI includes 0 and point estimate >= {t}"
+    above = sum(s["phi"] > r["median_cross"] for s in r["same_pairs"])
+    if above == len(r["same_pairs"]):
+        return "supported", "CI excludes 0 and both same-family pairs exceed the median cross-family phi"
+    if above == 1:
+        return "partially supported", "CI excludes 0 but only one same-family pair exceeds the median cross-family phi"
+    return "not supported", "CI excludes 0 but neither same-family pair exceeds the median cross-family phi"
+
+
+def p2(ds, majority, th, invalid="error"):
+    """invalid='error' (primary): invalid = wrong vote. invalid='exclude': majority over valid votes, ties dropped."""
+    """P2: majority vote vs best single model vs independence-predicted majority (balanced accuracy)."""
+    have = np.all([np.array([x is not None for x in ds.verdicts[m]]) for m in majority], axis=0)
+    d = ds.subset(have)
+    C = np.array([1 - d.errors(m, invalid) for m in majority])  # 1 correct, 0 wrong, nan excluded
+    labels = d.labels
+    nvalid = (~np.isnan(C)).sum(axis=0)
+    ncorrect = np.nansum(C, axis=0)
+    ties = (2 * ncorrect == nvalid) | (nvalid == 0)
+
+    def abc(idx):
+        Ci, li = C[:, idx], labels[idx]
+        maj = np.where(ties[idx], np.nan, (2 * ncorrect[idx] > nvalid[idx]).astype(float))
+        a = core.balanced_accuracy(maj, li)
+        bs = [core.balanced_accuracy(row, li) for row in Ci]
+        b = max(bs) if all(math.isfinite(x) for x in bs) else math.nan
+        c = core.independent_majority_ba(Ci, li)
+        return a, b, c
+
+    a, b, c = abc(np.arange(len(labels)))
+    res = {"n_cases": int(len(labels)), "n_findings": int(len(np.unique(d.findings))),
+           "n_dropped_missing": int((~have).sum()), "n_majority_ties_dropped": int(ties.sum()),
+           "invalid": invalid, "majority_ba": a, "best_single_ba": b,
+           "best_single_model": majority[int(np.argmax([core.balanced_accuracy(r, labels) for r in C]))],
+           "independent_majority_ba": c, "observed_gain": a - b, "independent_gain": c - b}
+    frac = th["p2_max_fraction_of_independent_gain"]
+    res["prediction_holds"] = None if frac is None else bool(a - b <= frac * (c - b))
+    res["decision"] = "threshold not set"
+    if th["n_boot"]:
+        rng = np.random.default_rng(th["seed"])
+        obs = []
+        for _ in range(th["n_boot"]):
+            idx = core.cluster_indices(d.findings, rng)
+            ai, bi, _ = abc(idx)
+            obs.append(ai - bi)
+        res["ci_observed_gain"] = core.ci(obs)
+        res["decision"] = p2_decision(a - b, c - b, res["ci_observed_gain"]["hi"], frac)
+    return res
+
+
+def p2_decision(observed_gain, predicted_gain, ci_hi, frac):
+    """PREREG section 11 (2026-11-26): supported if observed <= frac*predicted and CI upper < predicted;
+    refuted if CI upper >= predicted; otherwise inconclusive."""
+    if frac is None:
+        return "threshold not set"
+    if not (math.isfinite(ci_hi) and math.isfinite(predicted_gain) and math.isfinite(observed_gain)):
+        return "inconclusive"
+    if ci_hi >= predicted_gain:
+        return "refuted"
+    if observed_gain <= frac * predicted_gain:
+        return "supported"
+    return "inconclusive"
+
+
+def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
+    """P3: glm-5.2 FAIL-class recall minus the median FAIL-class recall of the other majority models."""
+    d = _cls(ds, "fail")
+    others = [m for m in majority if m != glm]
+    R = {m: 1 - d.errors(m, invalid) for m in [glm] + others}
+
+    def margin(idx):
+        g = np.nanmean(R[glm][idx])
+        return float(g - statistics.median([np.nanmean(R[m][idx]) for m in others]))
+
+    allidx = np.arange(len(d.case_ids))
+    res = {"n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
+           "recall": {m: float(np.nanmean(R[m])) for m in R}, "margin": margin(allidx)}
+    t = th["p3_min_margin"]
+    res["prediction_holds"] = None if t is None else bool(res["margin"] >= t)
+    if th["n_boot"]:
+        res["ci_findings"] = core.ci(core.bootstrap(margin, len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+    return res
+
+
+def per_model(ds, models, invalid="error"):
+    """Per-model accuracy table (section 2 onwards only)."""
+    out = {}
+    for m in models:
+        e = ds.errors(m, invalid)
+        ok = ~np.isnan(e)
+        out[m] = {"n": int(ok.sum()), "accuracy": float(1 - e[ok].mean()) if ok.any() else math.nan,
+                  "balanced_accuracy": core.balanced_accuracy(1 - e, ds.labels),
+                  "fail_recall": float(1 - np.nanmean(e[ds.labels == "fail"])) if (ds.labels == "fail").any() else math.nan,
+                  "pass_recall": float(1 - np.nanmean(e[ds.labels == "pass"])) if (ds.labels == "pass").any() else math.nan,
+                  "invalid": int(sum(x == "invalid" for x in ds.verdicts[m]))}
+    return out
+
+
+def always_fail_baseline(ds):
+    f = ds.labels == "fail"
+    return {"accuracy": float(f.mean()), "balanced_accuracy": 0.5, "n": int(len(f))}

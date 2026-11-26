@@ -1,0 +1,101 @@
+"""Build the analysis dataset: cases x models verdict matrix plus labels, findings and answerability.
+
+The same Dataset is built from real files (load_real) or from synthetic inputs
+(analysis/synthetic.py). Real data is refused unless analysis/APPROVED_REAL_RUN exists: the user
+creates that file when the analysis code has been reviewed and accuracy may be computed.
+"""
+import json
+import os
+from dataclasses import dataclass, field
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APPROVAL = os.path.join(ROOT, "analysis", "APPROVED_REAL_RUN")
+VERDICTS = ("pass", "fail", "invalid")
+
+
+@dataclass
+class Dataset:
+    case_ids: list            # n cases
+    labels: np.ndarray        # 'pass' / 'fail' (intended verdict)
+    findings: np.ndarray      # finding slug per case (bootstrap cluster)
+    answerable: np.ndarray    # bool: final answerability label == 'yes'
+    benchmark: np.ndarray     # benchmark per case
+    verdicts: dict            # model -> np.ndarray of 'pass'/'fail'/'invalid'/None (None = no response)
+    meta: dict = field(default_factory=dict)
+
+    def subset(self, mask):
+        mask = np.asarray(mask, bool)
+        return Dataset([c for c, k in zip(self.case_ids, mask) if k], self.labels[mask], self.findings[mask],
+                       self.answerable[mask], self.benchmark[mask],
+                       {m: v[mask] for m, v in self.verdicts.items()}, dict(self.meta))
+
+    def errors(self, model, invalid="error"):
+        """Error indicator per case: 1 error, 0 correct, nan unavailable.
+        invalid='error' (primary): invalid counts as an error. invalid='exclude': invalid -> nan."""
+        v = self.verdicts[model]
+        out = np.full(len(v), np.nan)
+        for i, (x, lab) in enumerate(zip(v, self.labels)):
+            if x is None:
+                continue
+            if x == "invalid":
+                out[i] = 1.0 if invalid == "error" else np.nan
+            else:
+                out[i] = float(x != lab)
+        return out
+
+    def with_substitutions(self, model, subs):
+        """Copy with some of a model's verdicts replaced ({case_id: verdict}); for the 32k re-run."""
+        v = self.verdicts[model].copy()
+        pos = {c: i for i, c in enumerate(self.case_ids)}
+        for c, x in subs.items():
+            v[pos[c]] = x
+        return Dataset(self.case_ids, self.labels, self.findings, self.answerable, self.benchmark,
+                       {**self.verdicts, model: v}, dict(self.meta))
+
+
+def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1):
+    """Final verdict per (model, case) from runner records, keeping only records that match the
+    case's current prompt hash, the model's settings hash and the replicate index. An 'ok' record
+    gives its parsed verdict; over_context and missing give None. Error-only cases give None."""
+    out = {m: np.array([None] * len(case_ids), dtype=object) for m in models}
+    pos = {c: i for i, c in enumerate(case_ids)}
+    for r in records:
+        m, c = r["model"], r["case_id"]
+        if m not in out or c not in pos:
+            continue
+        if r.get("prompt_hash") != expected_prompt_hash[c] or r.get("settings_hash") != settings_hashes[m]:
+            continue
+        if r.get("replicate", 1) != replicate or r["status"] != "ok":
+            continue
+        assert r["parsed"] in VERDICTS, r["parsed"]
+        out[m][pos[c]] = r["parsed"]
+    return out
+
+
+def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None):
+    """Real dataset. Refused unless the approval file exists (see module docstring)."""
+    if not os.path.exists(APPROVAL):
+        raise PermissionError("real data not approved: create analysis/APPROVED_REAL_RUN after the analysis review")
+    import sys
+    sys.path.insert(0, ROOT)
+    from auditors.prompt import prompt_hash, render
+    from auditors.run import RAW, load_config, select_cases, settings_hash
+    cfg = load_config()
+    if max_tokens:
+        cfg = {n: {**m, "max_tokens": max_tokens} for n, m in cfg.items()}
+    models = models or list(cfg)
+    cases = [c for b in benchmarks for c in select_cases(b)]
+    cases = [c for c in cases if c["label"] in ("pass", "fail")]
+    ans = {r["case_id"]: r["final_label"] for r in map(json.loads, open(os.path.join(ROOT, "data", "answerability_final.jsonl")))}
+    for c in cases:
+        if c["benchmark"] == "bfcl":
+            assert c["case_id"] in ans, c["case_id"]
+    ids = [c["case_id"] for c in cases]
+    recs = [json.loads(l) for l in open(raw or RAW) if l.strip()]
+    v = verdicts_from_records(recs, models, ids, {c["case_id"]: prompt_hash(render(c)) for c in cases},
+                              {m: settings_hash(cfg[m]) for m in models}, replicate)
+    return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
+                   np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
+                   v, {"source": "real", "raw": raw or RAW, "replicate": replicate})

@@ -1,0 +1,16 @@
+{
+ "_comment": [
+  "Set by the user 2026-11-26, PREREG.md section 11 'Thresholds and analysis rules' (after data collection, before any accuracy).",
+  "pilot_no_verdicts: BFCL alone is a descriptive pilot (no supported/refuted verdicts); verdicts only on BFCL+DeepSWE.",
+  "bca_if_percentile_coverage_below: before the BFCL+DeepSWE analysis, re-simulate coverage at its actual size; use BCa if percentile coverage is below this."
+ ],
+ "saturation_min_errors": 5,
+ "n_boot": 10000,
+ "seed": 20261126,
+ "p1_expected_difference": 0.15,
+ "p1_refute_point_threshold": 0.05,
+ "p2_max_fraction_of_independent_gain": 0.5,
+ "p3_min_margin": 0.1,
+ "pilot_no_verdicts": true,
+ "bca_if_percentile_coverage_below": 0.92
+}

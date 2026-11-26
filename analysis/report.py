@@ -1,0 +1,239 @@
+"""One analysis report, in the order the user fixed (2026-11-26):
+  1. Completion stats, all models, both passes (no labels used).
+  2. P1 primary exactly as pre-registered (FAIL class, answerable, invalid = error, findings-level CI,
+     saturation rule) with its decision.
+  3. Pre-registered secondaries: exclude-invalid; all cases vs answerable.
+  4. P2, P3.
+  5. Exploratory (labelled): excluding deepseek-v4-flash; per-pair table; 32k re-run; test-retest
+     ceilings; gemini/gemma pair; with/without always-on models.
+No accuracy is computed or written before section 2.
+
+Usage:
+  python3 -m analysis.report --synthetic [--out PATH]     # planted-answer dataset, for review
+  python3 -m analysis.report --real [--out PATH]          # refused unless analysis/APPROVED_REAL_RUN exists
+"""
+import argparse
+import collections
+import itertools
+import json
+import math
+import os
+
+import numpy as np
+
+from analysis import core, data as D, prereg as P
+
+ROOT = D.ROOT
+MAJORITY = ["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash", "muse-spark-1.3"]
+SAME_PAIRS = [("glm-5.2", "glm-5.3-flash"), ("qwen3.5-397b", "qwen3.8-27b")]
+EXPLORATORY_PAIR = ("gemini-3.5-flash", "gemma-4-31b-it")
+ALWAYS_ON = ["gemini-3.5-flash", "gemma-4-31b-it", "muse-spark-1.3"]   # cannot toggle reasoning (config)
+
+
+def f(x, nd=3):
+    return "undefined" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x:.{nd}f}"
+
+
+def fci(c):
+    if not c:
+        return "n/a"
+    s = f"[{f(c['lo'])}, {f(c['hi'])}]"
+    return s + (f" ({c['share_undefined']:.0%} undefined)" if c["share_undefined"] > 0 else "")
+
+
+# ---------------------------------------------------------------- section 1 (no labels)
+
+def completion_section(datasets):
+    """Counts from verdicts only: answered / valid / invalid / missing. Never compares to labels."""
+    lines = ["## 1. Completion", "", "| model | pass | n | answered | valid | invalid | no response |", "|---|---|---|---|---|---|---|"]
+    for name, ds in datasets.items():
+        for m, v in ds.verdicts.items():
+            c = collections.Counter("none" if x is None else ("invalid" if x == "invalid" else "valid") for x in v)
+            lines.append(f"| {m} | {name} | {len(v)} | {c['valid'] + c['invalid']} | {c['valid']} | {c['invalid']} | {c['none']} |")
+    return lines
+
+
+# ---------------------------------------------------------------- shared formatting
+
+def p1_lines(r, title):
+    out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}).", "",
+           f"FAIL class: {r['n_cases']} cases, {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "
+           f"= {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; case-level CI {fci(r.get('ci_cases'))}. "
+           f"Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])} over {r['n_cross_defined']}/{r['n_cross']} defined pairs; "
+           f"median cross = {f(r['median_cross'])}. Inclusive version (all cross pairs): difference "
+           f"{f(r['difference_inclusive'])}, CI {fci(r.get('ci_findings_inclusive'))}."]
+    if r["cross_failing_saturation"]:
+        out.append(f"Cross-family pairs failing the saturation rule (excluded from the mean): {r['cross_failing_saturation']}.")
+    out += ["", "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
+    for kind, rows in (("same", r["same_pairs"]), ("cross", r["cross_pairs"])):
+        for p in rows:
+            out.append(pair_row(p, kind))
+    return out + [""]
+
+
+def pair_row(p, kind):
+    nl = p.get("shuffled_null")
+    null = f"{f(nl['mean'])} [{f(nl['lo'])}, {f(nl['hi'])}]" if nl else "n/a"
+    sat = {True: "ok", False: "NOT interpretable", None: "threshold not set"}[p["saturation_ok"]]
+    return (f"| {p['pair'][0]} / {p['pair'][1]} | {kind} | {p['n_cases']} | {p['errors_a']}/{p['errors_b']} | {f(p['phi'])} | "
+            f"{f(p['kappa'])} | {fci(p.get('ci_findings'))} | {fci(p.get('ci_cases'))} | {null} | {sat} |")
+
+
+# ---------------------------------------------------------------- the report
+
+COVERAGE_FILE = os.path.join(ROOT, "results", "analysis_coverage_synthetic.json")
+
+
+def coverage_caveat():
+    if not os.path.exists(COVERAGE_FILE):
+        return "Simulated coverage: not computed (run analysis/coverage_study.py)."
+    rows = json.load(open(COVERAGE_FILE))
+    parts = [f"{r['n_findings']} findings / ~{r['approx_fail_cases']} FAIL cases, planted phi {r['planted_phi']}: "
+             f"{r['coverage']:.0%}" for r in rows]
+    return ("Simulated coverage of the nominal 95% findings-level percentile CI for phi (synthetic data, "
+            "analysis/coverage_study.py): " + "; ".join(parts) + ". At the BFCL size the intervals are too narrow.")
+
+
+def build(run1, rep2, th, cap32k_subs=None, pilot=True):
+    models = list(run1.verdicts)
+    ans = run1.subset(run1.answerable)
+    L = ["# Cross-family auditor error correlation: analysis report", "",
+         f"Thresholds: `{json.dumps({k: v for k, v in th.items() if not k.startswith('_')})}`", ""]
+    if pilot:
+        L += ["> **BFCL only: descriptive pilot (PREREG §6 and §11, 2026-11-26).** Estimates and intervals only; no "
+              "supported/refuted verdicts. Verdicts are issued only on BFCL + DeepSWE.", "", "> " + coverage_caveat(), ""]
+    L += ["Interpretation choices the PREREG text leaves open (applied below):", ""]
+    L += [f"- `{k}`: {v}" for k, v in P.INTERPRETATIONS.items()] + [""]
+
+    # 1
+    L += completion_section({"run 1": run1, "replicate 2": rep2}) + [""]
+
+    # 2
+    L += ["## 2. P1 (primary, as pre-registered)", ""]
+    base = P.always_fail_baseline(ans)
+    L += [f"Always-FAIL baseline (answerable): accuracy {f(base['accuracy'])}, balanced accuracy 0.500, n = {base['n']}.", ""]
+    L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, pilot=pilot), "P1 — FAIL class, answerable cases, invalid = error")
+
+    # 3
+    L += ["## 3. Pre-registered secondaries", ""]
+    L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, invalid="exclude", pilot=pilot), "P1 — invalid answers excluded")
+    L += p1_lines(P.p1(run1, SAME_PAIRS, MAJORITY, th, pilot=pilot), "P1 — all scorable cases (not only answerable)")
+
+    # 4
+    L += ["## 4. P2 and P3", ""]
+    for inv, title in (("error", "P2 (primary: invalid = wrong vote)"), ("exclude", "P2 (secondary: invalid excluded; ties dropped)")):
+        p2 = P.p2(ans, MAJORITY, th, invalid=inv)
+        verdict = ("no verdict (descriptive pilot)" if pilot else
+                   f"prediction (a−b ≤ {th['p2_max_fraction_of_independent_gain']} × (c−b)) holds: {p2['prediction_holds']}; "
+                   f"decision: {p2['decision']}")
+        L += [f"**{title}** (answerable, both classes; {p2['n_cases']} cases, {p2['n_findings']} findings, "
+              f"{p2['n_dropped_missing']} dropped for missing responses, {p2['n_majority_ties_dropped']} ties dropped): "
+              f"majority BA (a) = {f(p2['majority_ba'])}; best single (b) = {f(p2['best_single_ba'])} ({p2['best_single_model']}); "
+              f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
+              f"(CI {fci(p2.get('ci_observed_gain'))}); independence gain c−b = {f(p2['independent_gain'])}. {verdict}.", ""]
+    p3 = P.p3(ans, MAJORITY, th)
+    L += [f"**P3** (FAIL class, answerable; {p3['n_cases']} cases, {p3['n_findings']} findings): glm-5.2 recall − median recall of the "
+          f"other majority models = {f(p3['margin'])} (CI {fci(p3.get('ci_findings'))}). "
+          + ("No verdict (descriptive pilot). " if pilot else f"Prediction holds: {p3['prediction_holds']}. ") +
+          "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
+          "| model | FAIL recall |", "|---|---|"] + [f"| {m} | {f(v)} |" for m, v in p3["recall"].items()] + [""]
+    pm = P.per_model(ans, models)
+    L += ["Per-model (answerable, invalid = error):", "", "| model | n | accuracy | balanced acc. | FAIL recall | PASS recall | invalid |",
+          "|---|---|---|---|---|---|---|"]
+    L += [f"| {m} | {v['n']} | {f(v['accuracy'])} | {f(v['balanced_accuracy'])} | {f(v['fail_recall'])} | {f(v['pass_recall'])} | {v['invalid']} |"
+          for m, v in pm.items()] + [""]
+
+    # 5
+    L += ["## 5. Exploratory (not pre-registered predictions)", ""]
+    no_ds = [m for m in MAJORITY if m != "deepseek-v4-flash"]
+    L += p1_lines(P.p1(ans, SAME_PAIRS, no_ds, th, pilot=pilot), "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)")
+    L += p1_lines(P.p1(ans, SAME_PAIRS, no_ds, th, invalid="exclude", pilot=pilot), "Exploratory — P1 excluding deepseek-v4-flash, invalid excluded")
+
+    L += ["**Exploratory — every pair, FAIL class, answerable, invalid = error**", "",
+          "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    for a, b in itertools.combinations(models, 2):
+        kind = "same" if (a, b) in SAME_PAIRS or (b, a) in SAME_PAIRS else ("gemini/gemma" if {a, b} == set(EXPLORATORY_PAIR) else "cross")
+        L.append(pair_row(P.pair_result(ans, a, b, "fail", th), kind))
+    L += [""]
+
+    if cap32k_subs:
+        d = ans
+        for m, subs in cap32k_subs.items():
+            d = d.with_substitutions(m, {c: v for c, v in subs.items() if c in d.case_ids})
+        L += p1_lines(P.p1(d, SAME_PAIRS, MAJORITY, th, pilot=pilot), "Exploratory — P1 with the 32k re-run responses substituted for the capped ones")
+
+    rans = rep2.subset(rep2.answerable)
+    L += ["**Exploratory — test–retest (run 1 vs replicate 2, same model), FAIL class, answerable, invalid = error**", "",
+          "| model | n | errors run1/run2 | retest phi | findings CI |", "|---|---|---|---|---|"]
+    retest = {}
+    f1, f2 = ans.subset(ans.labels == "fail"), rans.subset(rans.labels == "fail")
+    assert f1.case_ids == f2.case_ids
+    for m in models:
+        e1, e2 = f1.errors(m), f2.errors(m)
+        both = ~(np.isnan(e1) | np.isnan(e2))
+        retest[m] = core.phi(e1, e2)
+        c = core.ci(core.bootstrap(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"])) if th["n_boot"] else None
+        L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c)} |")
+    L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
+    for a, b in SAME_PAIRS + [EXPLORATORY_PAIR]:
+        ph = core.phi(f1.errors(a), f1.errors(b))
+        ceil = math.sqrt(retest[a] * retest[b]) if retest[a] > 0 and retest[b] > 0 else math.nan
+        L.append(f"- {a} / {b}: phi {f(ph)}, ceiling {f(ceil)}, ratio {f(ph / ceil if math.isfinite(ceil) and ceil else math.nan)}")
+    L += [""]
+
+    L += ["**Exploratory — gemini / gemma pair (FAIL and PASS class)**", "",
+          "| pair | class | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null | saturation |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for cls in ("fail", "pass"):
+        r = P.pair_result(ans, *EXPLORATORY_PAIR, cls, th)
+        L.append(pair_row(r, cls).replace(f"| {cls} |", f"| {cls} |", 1))
+    L += [""]
+
+    L += ["**Exploratory — PASS-class (false-fail) correlation, BFCL only**", ""]
+    L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, cls="pass", pilot=pilot), "PASS class, answerable, invalid = error")
+
+    no_on = [m for m in MAJORITY if m not in ALWAYS_ON]
+    L += p1_lines(P.p1(ans, SAME_PAIRS, no_on, th, pilot=pilot), f"Exploratory — P1 without the always-on models ({', '.join(m for m in MAJORITY if m in ALWAYS_ON)})")
+    return "\n".join(L) + "\n"
+
+
+def synthetic_inputs(seed=0):
+    from analysis import synthetic as S
+    planted = {SAME_PAIRS[0]: {"fail": 0.5}}
+    r1 = S.make(n_findings=16, cases_per_finding=3, fail_share=0.6, planted=planted, invalid_share=0.2, seed=seed, answerable_share=0.8)
+    r2 = S.make(planted=planted, invalid_share=0.2, seed=seed + 1, base=r1)   # same cases, fresh errors
+    capped = {"glm-5.2": {r1.case_ids[i]: "fail" for i, x in enumerate(r1.verdicts["glm-5.2"]) if x == "invalid"}}
+    return r1, r2, capped
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--synthetic", action="store_true")
+    g.add_argument("--real", action="store_true")
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    th = json.load(open(os.path.join(ROOT, "analysis", "thresholds.json")))
+    if a.synthetic:
+        r1, r2, capped = synthetic_inputs()
+        th = {**th, "saturation_min_errors": th["saturation_min_errors"] or 5, "n_boot": th["n_boot"] or 500,
+              "p1_refute_point_threshold": th["p1_refute_point_threshold"] or 0.05,
+              "p2_max_fraction_of_independent_gain": th["p2_max_fraction_of_independent_gain"] or 0.5,
+              "p3_min_margin": th["p3_min_margin"] or 0.10, "n_boot": 500, "_note": "SYNTHETIC demo: n_boot lowered to 500 for speed"}
+        out = a.out or os.path.join(ROOT, "results", "analysis_report_SYNTHETIC.md")
+        text = "> **SYNTHETIC DATA — planted answer: glm-5.2/glm-5.3-flash FAIL-class phi = 0.5, all else independent.**\n\n" + build(r1, r2, th, capped)
+    else:
+        r1 = D.load_real(("bfcl",))
+        r2 = D.load_real(("bfcl",), raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2)
+        capfile = os.path.join(ROOT, "results", "raw_cap32k.jsonl")
+        c32 = D.load_real(("bfcl",), raw=capfile, max_tokens=32768, models=["glm-5.2", "glm-5.3-flash", "qwen3.5-397b"])
+        capped = {m: {c: v for c, v in zip(c32.case_ids, c32.verdicts[m]) if v is not None} for m in c32.verdicts}
+        out = a.out or os.path.join(ROOT, "results", "analysis_report.md")
+        text = build(r1, r2, th, capped)
+    open(out, "w").write(text)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()
