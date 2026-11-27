@@ -56,7 +56,8 @@ def completion_section(datasets):
 # ---------------------------------------------------------------- shared formatting
 
 def p1_lines(r, title):
-    out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}).", "",
+    flag = " (§11 rule; changes §7, see the note at the top)" if r["decision"] == "refuted" else ""
+    out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}){flag}.", "",
            f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models in the comparison answered "
            f"({r['n_dropped_unanswered']} dropped as unanswered by at least one), {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "
            f"= {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; case-level CI {fci(r.get('ci_cases'))}. "
@@ -108,6 +109,11 @@ def coverage_caveat():
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
 
+REFUTE_RULE_NOTE = ("> **P1 refutation rule changed after data collection (before accuracy).** PREREG §7 refutes P1 if "
+                    "the difference is ≤ 0, or if the CI includes 0 while the point estimate is below the threshold. "
+                    "§11 (2026-11-26) refutes on the point estimate alone (≤ 0 or < 0.05), whatever the CI. "
+                    "This report applies §11.")
+
 
 def is_pilot(ds):
     """PREREG section 11 (2026-11-26): verdicts only on BFCL + DeepSWE; anything else is a descriptive pilot."""
@@ -124,6 +130,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     if pilot:
         L += ["> **BFCL only: descriptive pilot (PREREG §6 and §11, 2026-11-26).** Estimates and intervals only; no "
               "supported/refuted verdicts. Verdicts are issued only on BFCL + DeepSWE.", "", "> " + coverage_caveat(), ""]
+    L += [REFUTE_RULE_NOTE, ""]
     L += ["Interpretation choices the PREREG text leaves open (applied below):", ""]
     L += [f"- `{k}`: {v}" for k, v in P.INTERPRETATIONS.items()] + [""]
 

@@ -167,3 +167,15 @@ def test_cross_pair_undefined_share_reported():
     assert muse and all(0.2 < x < 0.6 for x in muse), muse           # ~ (11/12)^12 = 0.35 of resamples
     assert all(x == 0 for k, x in share.items() if "muse" not in k)
     assert "cross_undefined_in_resample" in P.INTERPRETATIONS
+
+
+def test_refute_rule_change_flagged_in_report():
+    """#12: the s11 refute rule is kept and the report flags it as a change from s7."""
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    assert RP.REFUTE_RULE_NOTE in text and "§7" in RP.REFUTE_RULE_NOTE and "§11" in RP.REFUTE_RULE_NOTE
+    r = {"pair": None, "decision": "refuted", "decision_reason": "point estimate < 0.05", "class": "fail",
+         "n_cases": 1, "models_in_comparison": [], "n_dropped_unanswered": 0, "n_findings": 1, "difference": 0.01,
+         "mean_same": 0, "mean_cross": 0, "n_cross_defined": 1, "n_cross": 1, "median_cross": 0,
+         "difference_inclusive": 0, "cross_failing_saturation": [], "same_pairs": [], "cross_pairs": []}
+    assert "changes §7" in RP.p1_lines(r, "t")[0]
