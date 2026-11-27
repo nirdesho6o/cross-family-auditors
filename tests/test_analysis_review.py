@@ -1,0 +1,144 @@
+"""Review tests for analysis/ (2026-11-27). No real responses are read: load_real is only called
+with an empty raw file. Tests marked xfail(strict=True) document a defect found in review; they
+start passing (and so fail as XPASS) once it is fixed, at which point remove the marker."""
+import itertools
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from analysis import core, data as D, prereg as P, report as RP, synthetic as S  # noqa: E402
+
+TH = {"saturation_min_errors": 5, "n_boot": 200, "seed": 7, "p1_expected_difference": 0.15,
+      "p1_refute_point_threshold": 0.05, "p2_max_fraction_of_independent_gain": 0.5, "p3_min_margin": 0.10,
+      "pilot_no_verdicts": True}
+
+
+# ---------------------------------------------------------------- pre-registered constants
+
+def test_thresholds_match_prereg_section_11():
+    th = json.load(open(os.path.join(ROOT, "analysis", "thresholds.json")))
+    assert th["saturation_min_errors"] == 5 and th["n_boot"] == 10000 and th["seed"] == 20261126
+    assert th["p1_refute_point_threshold"] == 0.05 and th["p2_max_fraction_of_independent_gain"] == 0.5
+    assert th["p3_min_margin"] == 0.10 and th["pilot_no_verdicts"] is True
+
+
+def test_pair_construction():
+    assert RP.SAME_PAIRS == [("glm-5.2", "glm-5.3-flash"), ("qwen3.5-397b", "qwen3.8-27b")]
+    assert sorted(RP.MAJORITY) == sorted(["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash",
+                                          "muse-spark-1.3"])
+    ds = S.make(n_findings=40, seed=1)
+    r = P.p1(ds, RP.SAME_PAIRS, RP.MAJORITY, {**TH, "n_boot": 0})
+    cross = {frozenset(p["pair"]) for p in r["cross_pairs"]}
+    assert len(cross) == 10 and cross == {frozenset(p) for p in itertools.combinations(RP.MAJORITY, 2)}
+    assert not cross & {frozenset(p) for p in RP.SAME_PAIRS}
+    assert "gemma-4-31b-it" not in RP.MAJORITY
+
+
+def test_cross_saturation_fixed_in_bootstrap():
+    """Pairs failing saturation on the full data stay out of every resample's cross mean."""
+    rates = {"deepseek-v4-flash": {"fail": 0.02, "pass": 0.2}}
+    ds = S.make(n_findings=60, rates=rates, planted={S.SAME_PAIRS[0]: {"fail": 0.5}, S.SAME_PAIRS[1]: {"fail": 0.5}},
+                seed=21)
+    r = P.p1(ds, S.SAME_PAIRS, S.MAJORITY, TH)
+    kept = [tuple(p["pair"]) for p in r["cross_pairs"] if p["saturation_ok"]]
+    d = ds.subset(ds.labels == "fail")
+    E = {m: d.errors(m) for m in S.MODELS}
+
+    def stat(idx):
+        sp = [core.phi(E[a][idx], E[b][idx]) for a, b in S.SAME_PAIRS]
+        cp = [x for x in (core.phi(E[a][idx], E[b][idx]) for a, b in kept) if math.isfinite(x)]
+        return float(np.mean(sp) - np.mean(cp)) if all(map(math.isfinite, sp)) and cp else math.nan
+    manual = core.ci(core.bootstrap(stat, len(d.case_ids), d.findings, TH["n_boot"], TH["seed"]))
+    assert r["ci_findings"] == manual
+
+
+def test_p2_primary_has_no_ties():
+    ds = S.make(n_findings=60, invalid_share=0.5, seed=3)
+    assert P.p2(ds, S.MAJORITY, TH)["n_majority_ties_dropped"] == 0
+
+
+# ---------------------------------------------------------------- real-data joins (no responses read)
+
+@pytest.fixture
+def empty_real(monkeypatch, tmp_path):
+    ok = tmp_path / "APPROVED"; ok.write_text("")
+    raw = tmp_path / "empty.jsonl"; raw.write_text("")
+    monkeypatch.setattr(D, "APPROVAL", str(ok))
+    return lambda b: D.load_real(b, raw=str(raw))
+
+
+def test_answerable_join_uses_final_label_yes(empty_real):
+    ds = empty_real(("bfcl",))
+    final = {r["case_id"]: r["final_label"] for r in map(json.loads, open(os.path.join(ROOT, "data", "answerability_final.jsonl")))}
+    cases = {r["case_id"]: r for r in map(json.loads, open(os.path.join(ROOT, "data", "cases.jsonl")))}
+    assert len(ds.case_ids) == 44 and int(ds.answerable.sum()) == 34
+    for i, c in enumerate(ds.case_ids):
+        assert ds.answerable[i] == (final[c] == "yes")
+        assert ds.labels[i] == cases[c]["label"] and ds.findings[i] == cases[c]["finding_slug"]
+    assert all(all(x is None for x in v) for v in ds.verdicts.values())
+
+
+@pytest.mark.xfail(strict=True, reason="REVIEW: DeepSWE cases have no answerability label and are silently set to not answerable")
+def test_deepswe_answerability_not_silently_false(empty_real):
+    try:
+        ds = empty_real(("bfcl", "deepswe"))
+    except (AssertionError, KeyError, ValueError):
+        return                                   # refusing is acceptable
+    assert ds.answerable[ds.benchmark == "deepswe"].any()
+
+
+def test_duplicate_records_refused():
+    recs = [{"model": "m", "case_id": "c1", "prompt_hash": "h", "settings_hash": "s", "status": "ok", "parsed": p}
+            for p in ("pass", "fail")]
+    with pytest.raises(Exception):
+        D.verdicts_from_records(recs, ["m"], ["c1"], {"c1": "h"}, {"m": "s"})
+
+
+# ---------------------------------------------------------------- decision rules
+
+@pytest.mark.xfail(strict=True, reason="REVIEW: an all-undefined CI (nan bounds) falls through to 'supported'")
+def test_p1_nan_ci_is_not_supported():
+    r = {"same_pairs": [{"saturation_ok": True, "phi": 0.6}, {"saturation_ok": True, "phi": 0.6}],
+         "difference": 0.3, "median_cross": 0.1, "ci_findings": {"lo": math.nan, "hi": math.nan}}
+    assert P.p1_decision(r, TH)[0] not in ("supported", "partially supported", "not supported")
+
+
+# ---------------------------------------------------------------- report
+
+def _bfcl_inputs():
+    r1, r2, capped = RP.synthetic_inputs()
+    for d in (r1, r2):
+        d.benchmark[:] = "bfcl"
+    return r1, r2, capped
+
+
+@pytest.mark.xfail(strict=True, reason="REVIEW: pilot mode is a default argument, not derived from the benchmarks in the data")
+def test_bfcl_only_data_never_gets_verdicts():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped, pilot=False)
+    for v in ("decision: **supported", "decision: **refuted", "decision: **inconclusive", "decision: **partially",
+              "decision: **not supported", "Prediction holds:"):
+        assert v not in text, v
+
+
+@pytest.mark.xfail(strict=True, reason="REVIEW: exclude-invalid is not reported alongside every P1 result (PREREG s11 2026-11-25 (b))")
+def test_exclude_invalid_alongside_every_p1():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    blocks = [l for l in text.splitlines() if l.startswith("**") and "decision:" in l and "PASS class" not in l]
+    excl = [l for l in blocks if "invalid excluded" in l or "invalid answers excluded" in l]
+    assert len(excl) * 2 == len(blocks), blocks
+
+
+@pytest.mark.xfail(strict=True, reason="REVIEW: all-cases P1 is exploratory in PREREG s7 but reported under 'Pre-registered secondaries'")
+def test_all_cases_labelled_exploratory():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    line = next(l for l in text.splitlines() if "all scorable cases" in l)
+    assert "xploratory" in line

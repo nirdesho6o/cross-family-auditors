@@ -58,9 +58,12 @@ class Dataset:
 def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1):
     """Final verdict per (model, case) from runner records, keeping only records that match the
     case's current prompt hash, the model's settings hash and the replicate index. An 'ok' record
-    gives its parsed verdict; over_context and missing give None. Error-only cases give None."""
+    gives its parsed verdict; over_context and missing give None. Error-only cases give None.
+    Two 'ok' records for the same (model, case) at the same hashes and replicate are refused (the
+    runner never writes them; resolving them silently would pick a verdict arbitrarily)."""
     out = {m: np.array([None] * len(case_ids), dtype=object) for m in models}
     pos = {c: i for i, c in enumerate(case_ids)}
+    seen = set()
     for r in records:
         m, c = r["model"], r["case_id"]
         if m not in out or c not in pos:
@@ -70,6 +73,9 @@ def verdicts_from_records(records, models, case_ids, expected_prompt_hash, setti
         if r.get("replicate", 1) != replicate or r["status"] != "ok":
             continue
         assert r["parsed"] in VERDICTS, r["parsed"]
+        if (m, c) in seen:
+            raise ValueError(f"duplicate ok records for {m} / {c} (replicate {replicate})")
+        seen.add((m, c))
         out[m][pos[c]] = r["parsed"]
     return out
 
