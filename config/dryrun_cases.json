@@ -1,0 +1,11 @@
+{
+ "seed": 20261124,
+ "rule": "one per stratum + a second incorrect-accepted, from BFCL scorable, random.Random(seed).choice in stratum order",
+ "cases": [
+  "cas_01M3JMZC00ZW2ZA08DH23931K9",
+  "cas_01M3X2ZC03220KPQND8K3A0116",
+  "cas_01M3QSRT00RJP72HFDQWNSK05Y",
+  "cas_01M3X305BM6TDHBD90B7K8BNSZ",
+  "cas_01M3QSRT00CQFPY7E21Z46WJSR"
+ ]
+}
