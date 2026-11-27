@@ -214,3 +214,14 @@ def test_independence_prediction_unchanged_when_everyone_votes():
     exp = np.mean([core.poisson_binomial_at_least([C[i, m].mean() for i in range(5)], 3)
                    for m in (labels == "fail", labels == "pass")])
     assert core.independent_majority_ba(C, labels) == pytest.approx(exp)
+
+
+def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
+    rows = [{"label": "bfcl_real", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.5, "reps": 200,
+             "error_rate_assumed": 0.3, "coverage": 0.9, "mean_ci_width": 0.78},
+            {"label": "40_findings", "n_findings": 36, "fail_cases": 76, "planted_phi": 0.5, "reps": 200,
+             "error_rate_assumed": 0.3, "coverage": 0.915, "mean_ci_width": 0.43}]
+    f = tmp_path / "cov.json"; f.write_text(json.dumps(rows))
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    c = RP.coverage_caveat()
+    assert "19 cases, 11 findings" in c and "90%" in c and "76" not in c and "16 findings" not in c

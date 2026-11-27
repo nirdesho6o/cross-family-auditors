@@ -98,13 +98,18 @@ COVERAGE_FILE = os.path.join(ROOT, "results", "analysis_coverage_synthetic.json"
 
 
 def coverage_caveat():
+    """Caveat for the BFCL pilot: simulated coverage at BFCL's real answerable FAIL size only."""
     if not os.path.exists(COVERAGE_FILE):
         return "Simulated coverage: not computed (run analysis/coverage_study.py)."
-    rows = json.load(open(COVERAGE_FILE))
-    parts = [f"{r['n_findings']} findings / ~{r['approx_fail_cases']} FAIL cases, planted phi {r['planted_phi']}: "
-             f"{r['coverage']:.0%}" for r in rows]
-    return ("Simulated coverage of the nominal 95% findings-level percentile CI for phi (synthetic data, "
-            "analysis/coverage_study.py): " + "; ".join(parts) + ". At the BFCL size the intervals are too narrow.")
+    rows = [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real"]
+    if not rows:
+        return "Simulated coverage at BFCL's real size: not computed (re-run analysis/coverage_study.py)."
+    r0 = rows[0]
+    parts = [f"planted phi {r['planted_phi']}: {r['coverage']:.0%} (mean width {r['mean_ci_width']:.2f})" for r in rows]
+    return (f"Simulated coverage of the nominal 95% findings-level percentile CI for phi at BFCL's real answerable "
+            f"FAIL size ({r0['fail_cases']} cases, {r0['n_findings']} findings; error rate {r0['error_rate_assumed']} "
+            f"assumed; {r0['reps']} synthetic datasets, analysis/coverage_study.py): " + "; ".join(parts)
+            + ". The intervals are too narrow at this size.")
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
