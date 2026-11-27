@@ -31,6 +31,10 @@ class Dataset:
                        self.answerable[mask], self.benchmark[mask],
                        {m: v[mask] for m, v in self.verdicts.items()}, dict(self.meta))
 
+    def answered(self, models):
+        """Cases where every given model has a response (ok record; invalid counts as answered)."""
+        return np.all([np.array([x is not None for x in self.verdicts[m]], bool) for m in models], axis=0)
+
     def errors(self, model, invalid="error"):
         """Error indicator per case: 1 error, 0 correct, nan unavailable.
         invalid='error' (primary): invalid counts as an error. invalid='exclude': invalid -> nan."""

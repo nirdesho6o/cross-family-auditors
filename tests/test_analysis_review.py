@@ -138,3 +138,16 @@ def test_all_cases_labelled_exploratory():
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
     line = next(l for l in text.splitlines() if "all scorable cases" in l)
     assert "xploratory" in line
+
+
+def test_p1_and_p3_use_cases_every_model_answered():
+    """#11: a case one model did not answer is dropped from the whole comparison, for every pair."""
+    ds = S.make(n_findings=40, planted={S.SAME_PAIRS[0]: {"fail": 0.5}}, seed=31)
+    fail_idx = np.flatnonzero(ds.labels == "fail")
+    ds.verdicts["muse-spark-1.3"][fail_idx[:3]] = None          # muse did not answer 3 FAIL cases
+    r = P.p1(ds, S.SAME_PAIRS, S.MAJORITY, {**TH, "n_boot": 0})
+    n_fail = len(fail_idx)
+    assert r["n_cases"] == n_fail - 3 and r["n_dropped_unanswered"] == 3
+    assert all(p["n_cases"] == n_fail - 3 for p in r["same_pairs"] + r["cross_pairs"])   # incl. pairs without muse
+    r3 = P.p3(ds, S.MAJORITY, {**TH, "n_boot": 0})
+    assert r3["n_cases"] == n_fail - 3 and r3["n_dropped_unanswered"] == 3

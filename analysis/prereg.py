@@ -33,6 +33,9 @@ INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless m
     "p2_decision": "supported if a-b <= 0.5*(c-b) and the observed-gain CI upper bound < c-b; refuted if that upper "
                    "bound >= c-b; otherwise inconclusive (c-b is the point estimate)",
     "p3_recall": "FAIL-class recall = 1 - FAIL-class error rate (invalid = error in the primary analysis)",
+    "common_cases": "each comparison (a P1 result, P3, P2) uses only the cases every model in it answered (DESIGN "
+                    "section 9); an invalid answer counts as answered. Within that set, the exclude-invalid analysis "
+                    "drops invalid answers pair by pair. n is reported per comparison",
     "undefined_phi": "phi is undefined when a model's errors are constant on the cases; such resamples are "
                      "dropped from the CI and their share is reported",
 }
@@ -66,8 +69,11 @@ def pair_result(ds, a, b, cls, th, invalid="error", null=True):
 def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
     """P1: mean phi of the same-family pairs minus mean phi of the cross-family pairs (FAIL class)."""
     cross = list(itertools.combinations(majority, 2))
+    involved = sorted(set(majority) | {x for p in same_pairs for x in p})
+    n_before = int((ds.labels == cls).sum())
+    ds = ds.subset(ds.answered(involved))          # common cases for this comparison
     d = _cls(ds, cls)
-    E = {m: d.errors(m, invalid) for m in set(majority) | {x for p in same_pairs for x in p}}
+    E = {m: d.errors(m, invalid) for m in involved}
 
     same = [pair_result(ds, a, b, cls, th, invalid, null=True) for a, b in same_pairs]
     crossr = [pair_result(ds, a, b, cls, th, invalid, null=True) for a, b in cross]
@@ -87,6 +93,7 @@ def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
     kp, ap = phis(set(kept)), phis(set(cross))
     res = {"class": cls, "invalid": invalid, "same_pairs": same, "cross_pairs": crossr,
            "n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
+           "n_dropped_unanswered": n_before - len(allidx), "models_in_comparison": involved,
            "mean_same": float(np.mean([r["phi"] for r in same])) if all(math.isfinite(r["phi"]) for r in same) else math.nan,
            "mean_cross": float(np.mean(kp)) if kp else math.nan, "n_cross_defined": len(kp), "n_cross": len(cross),
            "median_cross": float(statistics.median(kp)) if kp else math.nan,
@@ -193,6 +200,8 @@ def p2_decision(observed_gain, predicted_gain, ci_hi, frac):
 
 def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
     """P3: glm-5.2 FAIL-class recall minus the median FAIL-class recall of the other majority models."""
+    n_before = int((ds.labels == "fail").sum())
+    ds = ds.subset(ds.answered(majority))          # common cases for this comparison
     d = _cls(ds, "fail")
     others = [m for m in majority if m != glm]
     R = {m: 1 - d.errors(m, invalid) for m in [glm] + others}
@@ -203,7 +212,7 @@ def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
 
     allidx = np.arange(len(d.case_ids))
     res = {"n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
-           "recall": {m: float(np.nanmean(R[m])) for m in R}, "margin": margin(allidx)}
+           "n_dropped_unanswered": n_before - len(allidx), "recall": {m: float(np.nanmean(R[m])) for m in R}, "margin": margin(allidx)}
     t = th["p3_min_margin"]
     res["prediction_holds"] = None if t is None else bool(res["margin"] >= t)
     if th["n_boot"]:

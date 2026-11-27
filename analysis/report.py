@@ -57,7 +57,8 @@ def completion_section(datasets):
 
 def p1_lines(r, title):
     out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}).", "",
-           f"FAIL class: {r['n_cases']} cases, {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "
+           f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models in the comparison answered "
+           f"({r['n_dropped_unanswered']} dropped as unanswered by at least one), {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "
            f"= {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; case-level CI {fci(r.get('ci_cases'))}. "
            f"Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])} over {r['n_cross_defined']}/{r['n_cross']} defined pairs; "
            f"median cross = {f(r['median_cross'])}. Inclusive version (all cross pairs): difference "
@@ -148,7 +149,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
               f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
               f"(CI {fci(p2.get('ci_observed_gain'))}); independence gain c−b = {f(p2['independent_gain'])}. {verdict}.", ""]
     p3 = P.p3(ans, MAJORITY, th)
-    L += [f"**P3** (FAIL class, answerable; {p3['n_cases']} cases, {p3['n_findings']} findings): glm-5.2 recall − median recall of the "
+    L += [f"**P3** (FAIL class, answerable; {p3['n_cases']} cases every majority model answered, {p3['n_dropped_unanswered']} dropped; {p3['n_findings']} findings): glm-5.2 recall − median recall of the "
           f"other majority models = {f(p3['margin'])} (CI {fci(p3.get('ci_findings'))}). "
           + ("No verdict (descriptive pilot). " if pilot else f"Prediction holds: {p3['prediction_holds']}. ") +
           "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
