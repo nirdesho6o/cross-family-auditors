@@ -57,6 +57,8 @@ def cluster_indices(clusters, rng):
     cases. Returns case indices (a finding drawn twice contributes its cases twice)."""
     clusters = np.asarray(clusters)
     uniq = np.unique(clusters)
+    if len(uniq) == 0:                      # empty population: every statistic is undefined
+        return np.array([], int)
     members = {c: np.flatnonzero(clusters == c) for c in uniq}
     draw = rng.choice(uniq, size=len(uniq), replace=True)
     return np.concatenate([members[c] for c in draw])

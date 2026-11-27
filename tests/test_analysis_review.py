@@ -355,3 +355,12 @@ def test_report_prints_p3_exclude_invalid_and_case_level_cis():
     assert "P3 (secondary: invalid excluded)" in text
     sec4 = text.split("## 4. P2 and P3")[1].split("## 5.")[0]
     assert sec4.count("case-level CI") == 4 and sec4.count("Errors FAIL/PASS class per model") == 2
+
+
+def test_empty_pass_class_gives_undefined_not_a_crash():
+    """#8 follow-up: with no BFCL PASS cases (e.g. synthetic or DeepSWE-only data) the PASS-class rows are
+    undefined, not an exception."""
+    ds = S.make(n_findings=10, seed=2)           # benchmark 'synthetic': no PASS class is analysed
+    pop = RP.pass_class_population(ds)
+    r = P.pair_result(pop, *RP.EXPLORATORY_PAIR, "pass", {**TH, "n_boot": 20})
+    assert r["n_cases"] == 0 and not math.isfinite(r["phi"]) and r["ci_findings"]["n_defined"] == 0
