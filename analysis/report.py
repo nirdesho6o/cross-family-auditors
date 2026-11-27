@@ -103,6 +103,33 @@ def pair_row(p, kind):
             f"{f(p['kappa'])} | {fci(p.get('ci_findings'), 'phi')} | {fci(p.get('ci_cases'))} | {null} | {sat} |")
 
 
+def _errs(e):
+    return "; ".join(f"{m} {v['fail']}/{v['pass']} (invalid {v['invalid']})" for m, v in e.items())
+
+
+def p2_lines(p2, title, th, pilot):
+    verdict = ("no verdict (descriptive pilot)" if pilot else
+               f"prediction (a−b ≤ {th['p2_max_fraction_of_independent_gain']} × (c−b)) holds: {p2['prediction_holds']}; "
+               f"decision: {p2['decision']}")
+    return [f"**{title}** (answerable, both classes; {p2['n_cases']} cases, {p2['n_findings']} findings, "
+            f"{p2['n_dropped_missing']} dropped for missing responses, {p2['n_majority_ties_dropped']} ties dropped): "
+            f"majority BA (a) = {f(p2['majority_ba'])}; best single (b) = {f(p2['best_single_ba'])} ({p2['best_single_model']}); "
+            f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
+            f"(findings-level CI {fci(p2.get('ci_observed_gain'))}; case-level CI {fci(p2.get('ci_observed_gain_cases'))}); "
+            f"independence gain c−b = {f(p2['independent_gain'])}. {verdict}.", "",
+            f"Errors FAIL/PASS class per model: {_errs(p2['errors'])}.", ""]
+
+
+def p3_lines(p3, title, pilot):
+    return ([f"**{title}** (FAIL class, answerable; {p3['n_cases']} cases every model in it answered, {p3['n_dropped_unanswered']} dropped; "
+            f"{p3['n_findings']} findings): glm-5.2 recall − median recall of the other majority models = {f(p3['margin'])} "
+            f"(findings-level CI {fci(p3.get('ci_findings'))}; case-level CI {fci(p3.get('ci_cases'))}). "
+            + ("No verdict (descriptive pilot). " if pilot else f"Prediction holds: {p3['prediction_holds']}. ") +
+            "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
+            "| model | FAIL recall | FAIL errors | n valid |", "|---|---|---|---|"]
+            + [f"| {m} | {f(v)} | {p3['errors'][m]} | {p3['n_valid'][m]} |" for m, v in p3["recall"].items()] + [""])
+
+
 # ---------------------------------------------------------------- the report
 
 def p1_both(ds, majority, th, title, pilot, cls="fail"):
@@ -189,21 +216,9 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     # 4
     L += ["## 4. P2 and P3", ""]
     for inv, title in (("error", "P2 (primary: invalid = wrong vote)"), ("exclude", "P2 (secondary: invalid excluded; ties dropped)")):
-        p2 = P.p2(ans, MAJORITY, th, invalid=inv)
-        verdict = ("no verdict (descriptive pilot)" if pilot else
-                   f"prediction (a−b ≤ {th['p2_max_fraction_of_independent_gain']} × (c−b)) holds: {p2['prediction_holds']}; "
-                   f"decision: {p2['decision']}")
-        L += [f"**{title}** (answerable, both classes; {p2['n_cases']} cases, {p2['n_findings']} findings, "
-              f"{p2['n_dropped_missing']} dropped for missing responses, {p2['n_majority_ties_dropped']} ties dropped): "
-              f"majority BA (a) = {f(p2['majority_ba'])}; best single (b) = {f(p2['best_single_ba'])} ({p2['best_single_model']}); "
-              f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
-              f"(CI {fci(p2.get('ci_observed_gain'))}); independence gain c−b = {f(p2['independent_gain'])}. {verdict}.", ""]
-    p3 = P.p3(ans, MAJORITY, th)
-    L += [f"**P3** (FAIL class, answerable; {p3['n_cases']} cases every majority model answered, {p3['n_dropped_unanswered']} dropped; {p3['n_findings']} findings): glm-5.2 recall − median recall of the "
-          f"other majority models = {f(p3['margin'])} (CI {fci(p3.get('ci_findings'))}). "
-          + ("No verdict (descriptive pilot). " if pilot else f"Prediction holds: {p3['prediction_holds']}. ") +
-          "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
-          "| model | FAIL recall |", "|---|---|"] + [f"| {m} | {f(v)} |" for m, v in p3["recall"].items()] + [""]
+        L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), title, th, pilot)
+    for inv, title in (("error", "P3 (primary: invalid = error)"), ("exclude", "P3 (secondary: invalid excluded)")):
+        L += p3_lines(P.p3(ans, MAJORITY, th, invalid=inv), title, pilot)
     pm = P.per_model(ans, models)
     L += ["Per-model (answerable, invalid = error):", "", "| model | n | accuracy | balanced acc. | FAIL recall | PASS recall | invalid |",
           "|---|---|---|---|---|---|---|"]

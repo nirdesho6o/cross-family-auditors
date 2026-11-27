@@ -181,7 +181,8 @@ def p2(ds, majority, th, invalid="error"):
            "n_dropped_missing": int((~have).sum()), "n_majority_ties_dropped": int(ties.sum()),
            "invalid": invalid, "majority_ba": a, "best_single_ba": b,
            "best_single_model": _best_model(majority, [core.balanced_accuracy(r, labels) for r in C]),
-           "independent_majority_ba": c, "observed_gain": a - b, "independent_gain": c - b}
+           "independent_majority_ba": c, "observed_gain": a - b, "independent_gain": c - b,
+           "errors": _error_counts(d, majority, invalid)}
     frac = th["p2_max_fraction_of_independent_gain"]
     res["prediction_holds"] = None if frac is None else bool(a - b <= frac * (c - b))
     res["decision"] = "threshold not set"
@@ -189,6 +190,8 @@ def p2(ds, majority, th, invalid="error"):
         gain = lambda idx: (lambda t: t[0] - t[1])(abc(idx))
         res["ci_observed_gain"] = core.boot_ci(gain, len(labels), d.findings, th["n_boot"], th["seed"], "findings",
                                                th.get("ci_method", "percentile"))
+        res["ci_observed_gain_cases"] = core.boot_ci(gain, len(labels), d.findings, th["n_boot"], th["seed"], "cases",
+                                                     th.get("ci_method", "percentile"))
         res["decision"] = p2_decision(a - b, c - b, res["ci_observed_gain"]["hi"], frac)
     return res
 
@@ -228,12 +231,27 @@ def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
 
     allidx = np.arange(len(d.case_ids))
     res = {"n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
-           "n_dropped_unanswered": n_before - len(allidx), "recall": {m: float(np.nanmean(R[m])) for m in R}, "margin": margin(allidx)}
+           "n_dropped_unanswered": n_before - len(allidx), "invalid": invalid,
+           "recall": {m: float(np.nanmean(R[m])) for m in R}, "margin": margin(allidx),
+           "errors": {m: v["fail"] for m, v in _error_counts(d, [glm] + others, invalid).items()},
+           "n_valid": {m: int(np.isfinite(R[m]).sum()) for m in R}}
     t = th["p3_min_margin"]
     res["prediction_holds"] = None if t is None else bool(res["margin"] >= t)
     if th["n_boot"]:
         res["ci_findings"] = core.boot_ci(margin, len(allidx), d.findings, th["n_boot"], th["seed"], "findings", th.get("ci_method", "percentile"))
+        res["ci_cases"] = core.boot_ci(margin, len(allidx), d.findings, th["n_boot"], th["seed"], "cases", th.get("ci_method", "percentile"))
     return res
+
+
+def _error_counts(ds, models, invalid):
+    """Errors per model and class on ds (PREREG section 8): invalid answers count as errors when invalid='error'
+    and are left out when invalid='exclude'; the number of invalid answers is reported either way."""
+    out = {}
+    for m in models:
+        e = ds.errors(m, invalid)
+        out[m] = {cls: int(np.nansum(e[ds.labels == cls])) for cls in ("fail", "pass")}
+        out[m]["invalid"] = int(sum(x == "invalid" for x in ds.verdicts[m]))
+    return out
 
 
 def per_model(ds, models, invalid="error"):

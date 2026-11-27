@@ -328,3 +328,30 @@ def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
     RP.CI_NOTES.clear()
     assert seen and all(s <= {"bfcl"} for s in seen), seen
     assert int(((r1.labels == "pass") & (r1.benchmark == "deepswe")).sum()) > 0   # there was something to drop
+
+
+# ---------------------------------------------------------------- review #14
+
+def test_p2_p3_secondaries_and_error_counts():
+    """#14: P3 has an exclude-invalid version; P2 and P3 carry case-level CIs; both report error counts."""
+    ds = S.make(n_findings=30, invalid_share=0.3, seed=5)
+    th = {**TH, "n_boot": 50}
+    for inv in ("error", "exclude"):
+        p2 = P.p2(ds, S.MAJORITY, th, invalid=inv)
+        p3 = P.p3(ds, S.MAJORITY, th, invalid=inv)
+        assert p2["ci_observed_gain_cases"]["method"] == "percentile" and p3["ci_cases"]["method"] == "percentile"
+        assert set(p2["errors"]) == set(S.MAJORITY) and set(p3["errors"]) == set(S.MAJORITY)
+        assert p3["invalid"] == inv
+    e_err = P.p3(ds, S.MAJORITY, {**th, "n_boot": 0}, invalid="error")
+    e_exc = P.p3(ds, S.MAJORITY, {**th, "n_boot": 0}, invalid="exclude")
+    assert any(e_exc["errors"][m] < e_err["errors"][m] for m in S.MAJORITY)      # invalids left out
+    assert any(e_exc["n_valid"][m] < e_err["n_valid"][m] for m in S.MAJORITY)
+
+
+def test_report_prints_p3_exclude_invalid_and_case_level_cis():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    RP.CI_NOTES.clear()
+    assert "P3 (secondary: invalid excluded)" in text
+    sec4 = text.split("## 4. P2 and P3")[1].split("## 5.")[0]
+    assert sec4.count("case-level CI") == 4 and sec4.count("Errors FAIL/PASS class per model") == 2
