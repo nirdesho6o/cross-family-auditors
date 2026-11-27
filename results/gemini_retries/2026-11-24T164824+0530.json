@@ -1,0 +1,12 @@
+[
+ {
+  "model": "gemini-3.8-flash",
+  "model_id": "gemini-3.8-flash",
+  "family": "gemini",
+  "reasoning_mode": "always_on",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "status": "ping_failed",
+  "error": "TimeoutError('The read operation timed out')"
+ }
+]

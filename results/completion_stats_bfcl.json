@@ -1,0 +1,26 @@
+{
+ "gemma-4-31b-it": {
+  "settings_hash": "5a58aad61c6a",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 13,
+  "ok_needing_retries": 36,
+  "temperature_dropped": 0,
+  "prompt_tokens": 91945,
+  "completion_tokens": 4952,
+  "reasoning_tokens_reported": 0,
+  "reasoning_tokens_inferred": 45103,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 209,
+  "model_versions": {
+   "gemma-4-31b-it": 44
+  }
+ }
+}

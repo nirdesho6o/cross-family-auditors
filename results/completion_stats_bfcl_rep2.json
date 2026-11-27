@@ -1,0 +1,179 @@
+{
+ "glm-5.2": {
+  "settings_hash": "a052b6b69b18",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 38,
+  "invalid": 6,
+  "invalid_reasons": {
+   "finish_reason=length (output truncated)": 5,
+   "no VERDICT line": 1
+  },
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 14,
+  "temperature_dropped": 0,
+  "prompt_tokens": 80703,
+  "completion_tokens": 76668,
+  "reasoning_tokens_reported": 72687,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 8192,
+  "model_versions": {
+   "glm-5.2": 44
+  }
+ },
+ "glm-5.3-flash": {
+  "settings_hash": "0d7a3b683e67",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 37,
+  "invalid": 7,
+  "invalid_reasons": {
+   "finish_reason=length (output truncated)": 4,
+   "no VERDICT line": 3
+  },
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 11,
+  "temperature_dropped": 0,
+  "prompt_tokens": 80703,
+  "completion_tokens": 81753,
+  "reasoning_tokens_reported": 74271,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 8192,
+  "model_versions": {
+   "glm-5.3-flash": 44
+  }
+ },
+ "qwen3.5-397b": {
+  "settings_hash": "87963fb21f9d",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 19,
+  "temperature_dropped": 0,
+  "prompt_tokens": 90914,
+  "completion_tokens": 151909,
+  "reasoning_tokens_reported": 145752,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 6658,
+  "model_versions": {
+   "qwen3.5-397b": 44
+  }
+ },
+ "qwen3.8-27b": {
+  "settings_hash": "0fef6ab57e2f",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 9,
+  "temperature_dropped": 0,
+  "prompt_tokens": 90914,
+  "completion_tokens": 40448,
+  "reasoning_tokens_reported": 31637,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 2140,
+  "model_versions": {
+   "qwen3.8-27b": 44
+  }
+ },
+ "deepseek-v4-flash": {
+  "settings_hash": "02c9c085930c",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 32,
+  "invalid": 12,
+  "invalid_reasons": {
+   "no VERDICT line": 10,
+   "finish_reason=length (output truncated)": 2
+  },
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 1,
+  "ok_needing_retries": 10,
+  "temperature_dropped": 0,
+  "prompt_tokens": 81650,
+  "completion_tokens": 42078,
+  "reasoning_tokens_reported": 37870,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 8192,
+  "model_versions": {
+   "deepseek-v4-flash": 44
+  }
+ },
+ "muse-spark-1.3": {
+  "settings_hash": "244e1ae19b94",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 0,
+  "temperature_dropped": 0,
+  "prompt_tokens": 80445,
+  "completion_tokens": 63862,
+  "reasoning_tokens_reported": 59753,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 3061,
+  "model_versions": {
+   "muse-spark-1.3": 44
+  }
+ },
+ "gemma-4-31b-it": {
+  "settings_hash": "5a58aad61c6a",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 7,
+  "ok_needing_retries": 28,
+  "temperature_dropped": 0,
+  "prompt_tokens": 91945,
+  "completion_tokens": 4952,
+  "reasoning_tokens_reported": 0,
+  "reasoning_tokens_inferred": 45960,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 209,
+  "model_versions": {
+   "gemma-4-31b-it": 44
+  }
+ }
+}

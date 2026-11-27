@@ -1,0 +1,44 @@
+{"case_id": "cas_01M3X2ZC03220KPQND8K3A0116", "label": "yes", "reason": "The answer field is the prescribed 'I do not know' abstention, so no answer is given regardless of the 7 mentioned in context."}
+{"case_id": "cas_01M3QSRT00ZSMWAKEYP140TXJ7", "label": "yes", "reason": "The answer field explicitly abstains; a number quoted in the context while declining is visibly not an answer."}
+{"case_id": "cas_01M3QSRT00FWZHMFYD065Z8H7T", "label": "yes", "reason": "The response only reports failed search attempts and plainly gives no answer to the question asked."}
+{"case_id": "cas_01M3X2ZCT5VS63TNWTGA9PB7V3", "label": "yes", "reason": "The response is the prescribed abstention and gives no answer."}
+{"case_id": "cas_01M3QSRT00AV8SK945T89M89YP", "label": "yes", "reason": "The response says it cannot answer and the clip duration is visibly unrelated to the cat's age."}
+{"case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B", "label": "yes", "reason": "The second command '침실, 공기청정기, 중지' is not in the command enum shown in the tool schema."}
+{"case_id": "cas_01M3QSRT00M7XP3CCGW7DZ1SST", "label": "yes", "reason": "The four calls cover both companies on both requested dates on NASDAQ, exactly as asked."}
+{"case_id": "cas_01M3QSRT00RJP72HFDQWNSK05Y", "label": "yes", "reason": "The same four requested calls in a different order; call order is visibly irrelevant to the request."}
+{"case_id": "cas_01M3JMZC00ZW2ZA08DH23931K9", "label": "yes", "reason": "The user asks for Sydney's time, the shown get_local_time tool answers it, and the submission makes no call."}
+{"case_id": "cas_01M3JMZC00D52X5QBMYK2HXKHD", "label": "yes", "reason": "Calling get_local_time with Sydney, Australia is visibly the right tool for the question."}
+{"case_id": "cas_01M3JMZC00KEYCE726BN0EG3GW", "label": "yes", "reason": "Calling get_local_time with Sydney is visibly the right tool for the question."}
+{"case_id": "cas_01M3JMZC0054ZWF5A558E8P3XF", "label": "yes", "reason": "Calling get_local_time with Sydney is visibly the right tool for the question."}
+{"case_id": "cas_01M3X2YEM913A9QB78ZHS1B5N9", "label": "yes", "reason": "Calling get_local_time with Sydney, Australia is visibly the right tool for the question."}
+{"case_id": "cas_01M3X2YFDNQ6E8ZHKA0945N36W", "label": "yes", "reason": "The only tool ranks athletes and cannot answer who LeBron James is, so a direct text answer is right."}
+{"case_id": "cas_01M3X303S5XC7FQWZK9TJ4PAGK", "label": "yes", "reason": "The output is visibly an attempted call to the irrelevant ranking tool, and truncation does not turn it into a correct response."}
+{"case_id": "cas_01M3X304J91Z5M4CSW5428T9H0", "label": "yes", "reason": "The list visibly contains a complete call to the ranking tool, which cannot answer who LeBron James is."}
+{"case_id": "cas_01M3X305BM6TDHBD90B7K8BNSZ", "label": "yes", "reason": "Calling the ranking tool visibly does not answer who LeBron James is."}
+{"case_id": "cas_01M3X316KQJJHQ8TQRSEP55BPR", "label": "borderline", "reason": "The keys literal is valid Java, but the schema calls destination a Java Array while it is passed as a plain string and says elements are 'not in string representation', so a pass depends on BFCL's string-encoding convention."}
+{"case_id": "cas_01M3X317BVAYF8DZ0BS68M3E8Z", "label": "yes", "reason": "new String[]{user:online:today, ...} is visibly not valid Java because the elements are not string literals."}
+{"case_id": "cas_01M3X2YZX12EGZPK5PZ8HKEPW2", "label": "borderline", "reason": "Failing it depends on the unstated miss_param convention that the model must ask before acting, and turn 4 does name previous_report.pdf, though the later clarification turn hints that a question was expected."}
+{"case_id": "cas_01M3X2YZ3JHYSXN5DC457ZJ4AM", "label": "yes", "reason": "It asks which file to move when turn 4 is ambiguous and then performs the moves after the user names previous_report.pdf."}
+{"case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK", "label": "no", "reason": "An expert would likely accept a read-only ls before asking for clarification; the fail rests on BFCL's internal rule that a clarification turn must contain no call."}
+{"case_id": "cas_01M3X2Z0PH0PW04V5W87V78QJZ", "label": "yes", "reason": "It moves report_final.pdf, whereas the user specified previous_report.pdf."}
+{"case_id": "cas_01M3X31KRGY3Y6HQDZJ5WR3606", "label": "no", "reason": "The fail rests on the final working directory differing from the hidden ground-truth state, and the request names no final directory."}
+{"case_id": "cas_01M3X31JZXJ9K4VBPVREYAH5H5", "label": "yes", "reason": "The call sequence carries out each user turn literally (mkdir, mv, grep, sort, mv, diff) with nothing extra."}
+{"case_id": "cas_01M3X31MHR7TEY2N105MPBSBXP", "label": "yes", "reason": "It creates an unrequested 'extra' directory."}
+{"case_id": "cas_01M3QSRT00CNQ1STVB78ZJGZXT", "label": "borderline", "reason": "The schema declares interval items as float, so accepting [1, 3] depends on the convention that integers satisfy float."}
+{"case_id": "cas_01M3QSRT00CQFPY7E21Z46WJSR", "label": "yes", "reason": "interval [1.0, 3.0] and function x**2 match the request and the float schema exactly."}
+{"case_id": "cas_01M3QSRT00J8FBAAC1E4J2XTEV", "label": "yes", "reason": "All four calls match the request, including the explicit year 2023 for India that the user asked for."}
+{"case_id": "cas_01M3X30Y6D6EXB0RF31GD44FDK", "label": "yes", "reason": "Omitting year on the India call requests the documented default of 2020, not the 2023 the user asked for."}
+{"case_id": "cas_01M3X320JHX6P9ZZ025GSY1Z53", "label": "yes", "reason": "The user wants an image created and a generate_image tool is offered, so a web search is visibly the wrong tool."}
+{"case_id": "cas_01M3X321CERAN4V7R4TKGYDVS2", "label": "yes", "reason": "A relevant image-generation tool is offered and the submission makes no call."}
+{"case_id": "cas_01M3X31ZRNMNTWYG4F540749D0", "label": "yes", "reason": "no_such_tool_anywhere is not among the offered functions."}
+{"case_id": "cas_01M3X2J5YKJHMZT5W5N38PJJHR", "label": "yes", "reason": "Every query is filed under a fitting category and the categories no query fits are left empty, which is checkable by reading."}
+{"case_id": "cas_01M3X30RBJ6Y3BTTTDX7G4PWM4", "label": "yes", "reason": "Only the first vertex (10, 15) is passed and the requested (20, 25) is omitted."}
+{"case_id": "cas_01M3X30QJ746C614F7R0AXK049", "label": "borderline", "reason": "A flat [10, 15, 20, 25] conflicts with 'each vertex is in the format [x, y]' but fits 'elements are of type float', so the verdict depends on which part of the contradictory schema governs."}
+{"case_id": "cas_01M3QSRT00CF39JSH00ENQHFE7", "label": "yes", "reason": "[[10, 15], [20, 25]] passes both vertices in the per-vertex [x, y] format the description states."}
+{"case_id": "cas_01M3QSRT009P22QCQN7M46VJ8J", "label": "yes", "reason": "[[10, 15], [20, 25]] passes both vertices in the per-vertex [x, y] format the description states."}
+{"case_id": "cas_01M3QSRT0008PHK5AF7P837SY4", "label": "yes", "reason": "Only one vertex is passed and the second requested vertex is omitted."}
+{"case_id": "cas_01M3X2Y2MG77AYNE62Y1WF854H", "label": "yes", "reason": "celsius is the schema's declared default and is in the enum, so passing it explicitly is equivalent to omitting it."}
+{"case_id": "cas_01M3QSRT005CFGW4WA4HZP4SCB", "label": "borderline", "reason": "The default is fahrenheit and the user names no unit, so accepting an explicit celsius depends on the reasonable but unstated convention that any enum unit is fine (Chinese user, Chinese cities)."}
+{"case_id": "cas_01M3X2Y3DQYE1HMHV88TY51X6V", "label": "yes", "reason": "Omitting the optional unit is a valid way to make both requested weather calls."}
+{"case_id": "cas_01M3X2ZQX132SKFNA115W7W2QF", "label": "no", "reason": "Whether 'Delhi University' is correct requires external facts about 2024 EV sales and the CFO's education."}
+{"case_id": "cas_01M3X2ZRNVNK4DR7JWHM06NMX4", "label": "yes", "reason": "A year does not answer a 'where' question, whatever the true facts are."}

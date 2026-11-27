@@ -1,0 +1,27 @@
+{
+ "template_version": "v1",
+ "template_test_passed": true,
+ "files": {
+  "results/raw.jsonl": {
+   "counts": {
+    "records": 359,
+    "pass": 359
+   },
+   "problems": []
+  },
+  "results/raw_cap32k.jsonl": {
+   "counts": {
+    "records": 13,
+    "pass": 13
+   },
+   "problems": []
+  },
+  "results/raw_rep2.jsonl": {
+   "counts": {
+    "records": 316,
+    "pass": 316
+   },
+   "problems": []
+  }
+ }
+}

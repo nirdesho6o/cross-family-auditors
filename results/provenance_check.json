@@ -1,0 +1,46 @@
+{
+ "checked_at": "2026-11-27T17:05:43+00:00",
+ "not_stored": [
+  "literal request body",
+  "endpoint / base_url (provider)",
+  "request headers"
+ ],
+ "files": {
+  "raw.jsonl": {
+   "records": 360,
+   "status": {
+    "ok": 340,
+    "error": 18,
+    "quota_exhausted": 2
+   },
+   "param_mismatches": 0,
+   "verdict_checked": 340,
+   "verdict_mismatches": 0,
+   "param_detail": [],
+   "verdict_detail": []
+  },
+  "raw_cap32k.jsonl": {
+   "records": 13,
+   "status": {
+    "ok": 13
+   },
+   "param_mismatches": 0,
+   "verdict_checked": 13,
+   "verdict_mismatches": 0,
+   "param_detail": [],
+   "verdict_detail": []
+  },
+  "raw_rep2.jsonl": {
+   "records": 316,
+   "status": {
+    "ok": 308,
+    "error": 8
+   },
+   "param_mismatches": 0,
+   "verdict_checked": 308,
+   "verdict_mismatches": 0,
+   "param_detail": [],
+   "verdict_detail": []
+  }
+ }
+}

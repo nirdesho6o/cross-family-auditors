@@ -1,0 +1,167 @@
+[
+ {
+  "model": "glm-5.2",
+  "model_id": "glm-5.2",
+  "family": "glm",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 786432,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "glm-5.2",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 60,
+  "ping_reasoning_chars": 235,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8049,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "glm-5.3-flash",
+  "model_id": "glm-5.3-flash",
+  "family": "glm",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "glm-5.3-flash",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 92,
+  "ping_reasoning_chars": 413,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8049,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "qwen3.5-397b",
+  "model_id": "qwen3.5-397b",
+  "family": "qwen",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 131072,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "\n\nOK",
+  "model_version": "qwen3.5-397b",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 251,
+  "ping_reasoning_chars": 881,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 9071,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "qwen3.8-27b",
+  "model_id": "qwen3.8-27b",
+  "family": "qwen",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "\n\nOK",
+  "model_version": "qwen3.8-27b",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 34,
+  "ping_reasoning_chars": 139,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 9071,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "deepseek-v4-flash",
+  "model_id": "deepseek-v4-flash",
+  "family": "deepseek",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "deepseek-v4-flash",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 35,
+  "ping_reasoning_chars": 128,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8138,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "gemini-3.1-pro-preview",
+  "model_id": "gemini-3.1-pro-preview",
+  "family": "gemini",
+  "reasoning_mode": "always_on",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "status": "ping_failed",
+  "error": "HTTP 429: [{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 0, model: gemini-3.1-pro, description: Generate content input tokens per day limit excee"
+ },
+ {
+  "model": "gemma-4-31b-it",
+  "model_id": "gemma-4-31b-it",
+  "family": "gemma",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 256000,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": " our our our our our our our our our our",
+  "model_version": "gemma-4-31b-it",
+  "ping_finish_reason": "length",
+  "ping_reasoning_tokens": 0,
+  "ping_reasoning_chars": 0,
+  "reasoning_check": "NO_REASONING_SEEN: switch may be ignored; user decides on reclassification",
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 9184,
+    "fits": true
+   }
+  }
+ },
+ {
+  "model": "muse-spark-1.3",
+  "model_id": "muse-spark-1.3",
+  "family": "meta-muse",
+  "reasoning_mode": "always_on",
+  "context_limit_documented": null,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "muse-spark-1.3",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 156,
+  "ping_reasoning_chars": 0,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8040,
+    "fits": null
+   }
+  }
+ }
+]

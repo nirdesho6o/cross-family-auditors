@@ -1,0 +1,36 @@
+[
+ {
+  "model": "gemini-3.8-flash",
+  "model_id": "gemini-3.8-flash",
+  "family": "gemini",
+  "reasoning_mode": "always_on",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "status": "ping_failed",
+  "error": "HTTP 503: [{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n]"
+ },
+ {
+  "model": "gemma-4-31b-it",
+  "model_id": "gemma-4-31b-it",
+  "family": "gemma",
+  "reasoning_mode": "always_on",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "gemma-4-31b-it",
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": null,
+  "ping_reasoning_tokens_inferred": 37,
+  "ping_reasoning_source": "inline_thought_tag",
+  "ping_reasoning_chars": 133,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 9169,
+    "fits": true
+   }
+  }
+ }
+]
