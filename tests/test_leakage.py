@@ -118,7 +118,6 @@ def test_no_identifier_in_prompt(case):
     assert not hits, f"identifier leak: {hits}"
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda c: c["case_id"])
 def overlap_runs(span_text, forbidden_shingles):
     """Maximal runs of span words covered by any shingle shared with the forbidden text,
     returned as the exact substrings of span_text."""
