@@ -225,3 +225,12 @@ def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
     monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
     c = RP.coverage_caveat()
     assert "19 cases, 11 findings" in c and "90%" in c and "76" not in c and "16 findings" not in c
+
+
+def test_tests_do_not_write_to_results(monkeypatch):
+    """Tests write their artifacts to a temp path unless explicitly told otherwise."""
+    import importlib
+    monkeypatch.delenv("LEAKAGE_OVERLAPS_OUT", raising=False)
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    L = importlib.import_module("test_leakage")
+    assert not os.path.abspath(L.overlaps_out_path()).startswith(os.path.join(ROOT, "results"))
