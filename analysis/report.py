@@ -145,6 +145,10 @@ def is_pilot(ds):
     return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark)
 
 
+PILOT_FIRST_LINE = ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; these results are "
+                    "descriptive and are not evidence for or against P1.")
+
+
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot."""
     pilot = pilot or is_pilot(run1)
@@ -153,7 +157,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         CI_NOTES.update(pilot_ci_notes(th.get("ci_method", "percentile")))
     models = list(run1.verdicts)
     ans = run1.subset(run1.answerable)
-    L = ["# Cross-family auditor error correlation: analysis report", "",
+    L = [PILOT_FIRST_LINE, ""] if pilot else []
+    L += ["# Cross-family auditor error correlation: analysis report", "",
          f"Thresholds: `{json.dumps({k: v for k, v in th.items() if not k.startswith('_')})}`", ""]
     if pilot:
         L += ["> **BFCL only: descriptive pilot (PREREG §6 and §11, 2026-11-26).** Estimates and intervals only; no "

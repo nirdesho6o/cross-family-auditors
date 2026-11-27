@@ -268,3 +268,11 @@ def test_pilot_report_prints_coverage_next_to_every_ci():
     n_notes = len(re.findall(r"\[(sim\. coverage [^\]]+|coverage not simulated[^\]]*)\]", text))
     assert n_ci > 0 and n_notes == n_ci, (n_ci, n_notes)
     RP.CI_NOTES.clear()
+
+
+def test_pilot_report_first_line_is_coverage_disclaimer():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    RP.CI_NOTES.clear()
+    assert text.splitlines()[0] == ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; "
+                                    "these results are descriptive and are not evidence for or against P1.")
