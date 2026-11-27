@@ -151,3 +151,19 @@ def test_p1_and_p3_use_cases_every_model_answered():
     assert all(p["n_cases"] == n_fail - 3 for p in r["same_pairs"] + r["cross_pairs"])   # incl. pairs without muse
     r3 = P.p3(ds, S.MAJORITY, {**TH, "n_boot": 0})
     assert r3["n_cases"] == n_fail - 3 and r3["n_dropped_unanswered"] == 3
+
+
+def test_cross_pair_undefined_share_reported():
+    """#10: per result, the share of resamples in which each kept cross pair was undefined."""
+    ds = S.make(n_findings=12, cases_per_finding=4, fail_share=0.9, seed=41)
+    v = ds.verdicts["muse-spark-1.3"]
+    fail = np.flatnonzero(ds.labels == "fail")
+    v[fail] = "fail"; v[fail[0]] = "pass"           # muse: exactly one FAIL-class error -> often undefined
+    r = P.p1(ds, S.SAME_PAIRS, S.MAJORITY, {**TH, "saturation_min_errors": 1, "n_boot": 300})
+    share = r["cross_undefined_share"]
+    kept = {f"{a} / {b}" for a, b in (tuple(p["pair"]) for p in r["cross_pairs"] if p["saturation_ok"])}
+    assert set(share) == kept and all(0 <= x <= 1 for x in share.values())
+    muse = [x for k, x in share.items() if "muse" in k]
+    assert muse and all(0.2 < x < 0.6 for x in muse), muse           # ~ (11/12)^12 = 0.35 of resamples
+    assert all(x == 0 for k, x in share.items() if "muse" not in k)
+    assert "cross_undefined_in_resample" in P.INTERPRETATIONS

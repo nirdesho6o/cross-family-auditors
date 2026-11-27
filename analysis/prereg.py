@@ -36,6 +36,9 @@ INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless m
     "common_cases": "each comparison (a P1 result, P3, P2) uses only the cases every model in it answered (DESIGN "
                     "section 9); an invalid answer counts as answered. Within that set, the exclude-invalid analysis "
                     "drops invalid answers pair by pair. n is reported per comparison",
+    "cross_undefined_in_resample": "in a bootstrap resample, a cross-family pair whose phi is undefined is left out "
+                                   "of that resample's cross mean; for each result the share of resamples in which "
+                                   "each cross pair was undefined is reported (findings-level bootstrap)",
     "undefined_phi": "phi is undefined when a model's errors are constant on the cases; such resamples are "
                      "dropped from the CI and their share is reported",
 }
@@ -79,10 +82,14 @@ def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
     crossr = [pair_result(ds, a, b, cls, th, invalid, null=True) for a, b in cross]
     kept = [tuple(r["pair"]) for r in crossr if r["saturation_ok"] is not False]   # exclusive set (fixed)
 
-    def make_stat(pairs):
+    def make_stat(pairs, tally=None):
         def stat(idx):
             sp = [core.phi(E[a][idx], E[b][idx]) for a, b in same_pairs]
-            cpf = [x for x in (core.phi(E[a][idx], E[b][idx]) for a, b in pairs) if math.isfinite(x)]
+            cp = [core.phi(E[a][idx], E[b][idx]) for a, b in pairs]
+            if tally is not None:
+                for pr, x in zip(pairs, cp):
+                    tally[pr] += not math.isfinite(x)
+            cpf = [x for x in cp if math.isfinite(x)]
             if any(not math.isfinite(x) for x in sp) or not cpf:
                 return math.nan
             return float(np.mean(sp) - np.mean(cpf))
@@ -103,7 +110,9 @@ def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
     res["difference_inclusive"] = make_stat(cross)(allidx)
     if th["n_boot"]:
         if kept:
-            res["ci_findings"] = core.ci(core.bootstrap(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+            tally = {pr: 0 for pr in kept}
+            res["ci_findings"] = core.ci(core.bootstrap(make_stat(kept, tally), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+            res["cross_undefined_share"] = {f"{a} / {b}": n / th["n_boot"] for (a, b), n in tally.items()}
             res["ci_cases"] = core.ci(core.bootstrap(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "cases"))
         res["ci_findings_inclusive"] = core.ci(core.bootstrap(make_stat(cross), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
     res["decision"], res["decision_reason"] = p1_decision(res, th, pilot)

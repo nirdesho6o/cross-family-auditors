@@ -63,6 +63,10 @@ def p1_lines(r, title):
            f"Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])} over {r['n_cross_defined']}/{r['n_cross']} defined pairs; "
            f"median cross = {f(r['median_cross'])}. Inclusive version (all cross pairs): difference "
            f"{f(r['difference_inclusive'])}, CI {fci(r.get('ci_findings_inclusive'))}."]
+    und = {k: v for k, v in (r.get("cross_undefined_share") or {}).items() if v > 0}
+    out.append("Cross pairs undefined in findings-level resamples (left out of that resample's cross mean): "
+               + (", ".join(f"{k} {v:.1%}" for k, v in und.items()) if und else "none") + "."
+               if "cross_undefined_share" in r else "")
     if r["cross_failing_saturation"]:
         out.append(f"Cross-family pairs failing the saturation rule (excluded from the mean): {r['cross_failing_saturation']}.")
     out += ["", "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
