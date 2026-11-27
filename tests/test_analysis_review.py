@@ -102,7 +102,6 @@ def test_duplicate_records_refused():
 
 # ---------------------------------------------------------------- decision rules
 
-@pytest.mark.xfail(strict=True, reason="REVIEW: an all-undefined CI (nan bounds) falls through to 'supported'")
 def test_p1_nan_ci_is_not_supported():
     r = {"same_pairs": [{"saturation_ok": True, "phi": 0.6}, {"saturation_ok": True, "phi": 0.6}],
          "difference": 0.3, "median_cross": 0.1, "ci_findings": {"lo": math.nan, "hi": math.nan}}

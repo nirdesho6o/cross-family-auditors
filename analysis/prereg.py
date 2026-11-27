@@ -124,6 +124,8 @@ def p1_decision(r, th, pilot=False):
     if "ci_findings" not in r:
         return "threshold not set", "n_boot is not set (no CI)"
     lo, hi = r["ci_findings"]["lo"], r["ci_findings"]["hi"]
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        return "inconclusive", "CI undefined (no bootstrap resample gave a defined difference)"
     if lo <= 0 <= hi:
         return "inconclusive", f"CI includes 0 and point estimate >= {t}"
     above = sum(s["phi"] > r["median_cross"] for s in r["same_pairs"])
