@@ -125,7 +125,6 @@ def test_bfcl_only_data_never_gets_verdicts():
         assert v not in text, v
 
 
-@pytest.mark.xfail(strict=True, reason="REVIEW: exclude-invalid is not reported alongside every P1 result (PREREG s11 2026-11-25 (b))")
 def test_exclude_invalid_alongside_every_p1():
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
@@ -134,7 +133,6 @@ def test_exclude_invalid_alongside_every_p1():
     assert len(excl) * 2 == len(blocks), blocks
 
 
-@pytest.mark.xfail(strict=True, reason="REVIEW: all-cases P1 is exploratory in PREREG s7 but reported under 'Pre-registered secondaries'")
 def test_all_cases_labelled_exploratory():
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)

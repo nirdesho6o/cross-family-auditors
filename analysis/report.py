@@ -82,6 +82,12 @@ def pair_row(p, kind):
 
 # ---------------------------------------------------------------- the report
 
+def p1_both(ds, majority, th, title, pilot, cls="fail"):
+    """A P1 result and its exclude-invalid partner, always together (PREREG s11 2026-11-25 (b))."""
+    return (p1_lines(P.p1(ds, SAME_PAIRS, majority, th, cls=cls, pilot=pilot), f"{title}, invalid = error")
+            + p1_lines(P.p1(ds, SAME_PAIRS, majority, th, invalid="exclude", cls=cls, pilot=pilot), f"{title}, invalid excluded"))
+
+
 COVERAGE_FILE = os.path.join(ROOT, "results", "analysis_coverage_synthetic.json")
 
 
@@ -128,7 +134,6 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     # 3
     L += ["## 3. Pre-registered secondaries", ""]
     L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, invalid="exclude", pilot=pilot), "P1 — invalid answers excluded")
-    L += p1_lines(P.p1(run1, SAME_PAIRS, MAJORITY, th, pilot=pilot), "P1 — all scorable cases (not only answerable)")
 
     # 4
     L += ["## 4. P2 and P3", ""]
@@ -157,8 +162,9 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     # 5
     L += ["## 5. Exploratory (not pre-registered predictions)", ""]
     no_ds = [m for m in MAJORITY if m != "deepseek-v4-flash"]
-    L += p1_lines(P.p1(ans, SAME_PAIRS, no_ds, th, pilot=pilot), "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)")
-    L += p1_lines(P.p1(ans, SAME_PAIRS, no_ds, th, invalid="exclude", pilot=pilot), "Exploratory — P1 excluding deepseek-v4-flash, invalid excluded")
+    L += p1_both(run1, MAJORITY, th, "Exploratory — P1 on all scorable cases (not only answerable; PREREG §7 lists "
+                 "all-vs-answerable as exploratory)", pilot)
+    L += p1_both(ans, no_ds, th, "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)", pilot)
 
     L += ["**Exploratory — every pair, FAIL class, answerable, invalid = error**", "",
           "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
@@ -172,7 +178,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         d = ans
         for m, subs in cap32k_subs.items():
             d = d.with_substitutions(m, {c: v for c, v in subs.items() if c in d.case_ids})
-        L += p1_lines(P.p1(d, SAME_PAIRS, MAJORITY, th, pilot=pilot), "Exploratory — P1 with the 32k re-run responses substituted for the capped ones")
+        L += p1_both(d, MAJORITY, th, "Exploratory — P1 with the 32k re-run responses substituted for the capped ones", pilot)
 
     rans = rep2.subset(rep2.answerable)
     L += ["**Exploratory — test–retest (run 1 vs replicate 2, same model), FAIL class, answerable, invalid = error**", "",
@@ -201,10 +207,10 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += [""]
 
     L += ["**Exploratory — PASS-class (false-fail) correlation, BFCL only**", ""]
-    L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, cls="pass", pilot=pilot), "PASS class, answerable, invalid = error")
+    L += p1_both(ans, MAJORITY, th, "PASS class, answerable", pilot, cls="pass")
 
     no_on = [m for m in MAJORITY if m not in ALWAYS_ON]
-    L += p1_lines(P.p1(ans, SAME_PAIRS, no_on, th, pilot=pilot), f"Exploratory — P1 without the always-on models ({', '.join(m for m in MAJORITY if m in ALWAYS_ON)})")
+    L += p1_both(ans, no_on, th, f"Exploratory — P1 without the always-on models ({', '.join(m for m in MAJORITY if m in ALWAYS_ON)})", pilot)
     return "\n".join(L) + "\n"
 
 
