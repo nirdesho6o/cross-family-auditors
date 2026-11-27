@@ -12,6 +12,8 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPROVAL = os.path.join(ROOT, "analysis", "APPROVED_REAL_RUN")
+ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
+ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
 
 
@@ -84,6 +86,16 @@ def verdicts_from_records(records, models, case_ids, expected_prompt_hash, setti
     return out
 
 
+def check_answerability_hash(path=None, meta=None):
+    """The frozen answerability labels must match the sha256 recorded when they were frozen."""
+    import hashlib
+    path, meta = path or ANSWERABILITY, meta or ANSWERABILITY_META
+    want = json.load(open(meta))["sha256"]
+    got = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if got != want:
+        raise ValueError(f"{os.path.basename(path)} sha256 {got[:12]}… does not match the frozen {want[:12]}… in {os.path.basename(meta)}")
+
+
 def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None):
     """Real dataset. Refused unless the approval file exists (see module docstring)."""
     if not os.path.exists(APPROVAL):
@@ -98,7 +110,8 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     models = models or list(cfg)
     cases = [c for b in benchmarks for c in select_cases(b)]
     cases = [c for c in cases if c["label"] in ("pass", "fail")]
-    ans = {r["case_id"]: r["final_label"] for r in map(json.loads, open(os.path.join(ROOT, "data", "answerability_final.jsonl")))}
+    check_answerability_hash()
+    ans = {r["case_id"]: r["final_label"] for r in map(json.loads, open(ANSWERABILITY))}
     for c in cases:
         if c["benchmark"] == "bfcl":
             assert c["case_id"] in ans, c["case_id"]

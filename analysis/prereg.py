@@ -180,7 +180,7 @@ def p2(ds, majority, th, invalid="error"):
     res = {"n_cases": int(len(labels)), "n_findings": int(len(np.unique(d.findings))),
            "n_dropped_missing": int((~have).sum()), "n_majority_ties_dropped": int(ties.sum()),
            "invalid": invalid, "majority_ba": a, "best_single_ba": b,
-           "best_single_model": majority[int(np.argmax([core.balanced_accuracy(r, labels) for r in C]))],
+           "best_single_model": _best_model(majority, [core.balanced_accuracy(r, labels) for r in C]),
            "independent_majority_ba": c, "observed_gain": a - b, "independent_gain": c - b}
     frac = th["p2_max_fraction_of_independent_gain"]
     res["prediction_holds"] = None if frac is None else bool(a - b <= frac * (c - b))
@@ -191,6 +191,13 @@ def p2(ds, majority, th, invalid="error"):
                                                th.get("ci_method", "percentile"))
         res["decision"] = p2_decision(a - b, c - b, res["ci_observed_gain"]["hi"], frac)
     return res
+
+
+def _best_model(models, bas):
+    """The model with the highest balanced accuracy; None when any is undefined (as b is then undefined)."""
+    if not all(math.isfinite(x) for x in bas):
+        return None
+    return models[int(np.argmax(bas))]
 
 
 def p2_decision(observed_gain, predicted_gain, ci_hi, frac):

@@ -276,3 +276,26 @@ def test_pilot_report_first_line_is_coverage_disclaimer():
     RP.CI_NOTES.clear()
     assert text.splitlines()[0] == ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; "
                                     "these results are descriptive and are not evidence for or against P1.")
+
+
+# ---------------------------------------------------------------- review #16 (minor)
+
+def test_p2_best_single_model_none_when_a_balanced_accuracy_is_nan():
+    """#16: argmax over a list containing nan picked the nan model."""
+    ds = S.make(n_findings=30, seed=11)
+    v = ds.verdicts["muse-spark-1.3"].copy()
+    v[ds.labels == "pass"] = "invalid"          # excluded -> muse has no PASS-class answers -> BA nan
+    ds.verdicts["muse-spark-1.3"] = v
+    r = P.p2(ds, S.MAJORITY, {**TH, "n_boot": 0}, invalid="exclude")
+    assert not math.isfinite(r["best_single_ba"]) and r["best_single_model"] is None
+
+
+def test_answerability_hash_checked_against_meta(tmp_path, monkeypatch, empty_real):
+    """#16: the answerability file is checked against the sha256 frozen in its meta file."""
+    D.check_answerability_hash()                 # the committed file matches
+    bad = tmp_path / "ans.jsonl"; bad.write_text(open(D.ANSWERABILITY).read() + "\n")
+    with pytest.raises(ValueError, match="does not match"):
+        D.check_answerability_hash(str(bad))
+    monkeypatch.setattr(D, "ANSWERABILITY", str(bad))
+    with pytest.raises(ValueError, match="does not match"):
+        empty_real(("bfcl",))                    # load_real refuses a changed file
