@@ -238,7 +238,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     # 4
     L += ["## 4. P2 and P3", ""]
     for inv, title in (("error", "P2 (primary: invalid = wrong vote)"), ("exclude", "P2 (secondary: invalid excluded; ties dropped)")):
-        L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), title, th, pilot)
+        L += p2_lines(P.p2(pass_class_population(ans), MAJORITY, th, invalid=inv), title, th, pilot)
     for inv, title in (("error", "P3 (primary: invalid = error)"), ("exclude", "P3 (secondary: invalid excluded)")):
         L += p3_lines(P.p3(ans, MAJORITY, th, invalid=inv), title, pilot)
 
@@ -248,6 +248,9 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += p1_both(run1, MAJORITY, th, "Exploratory — P1 on all scorable cases (not only answerable; PREREG §7 lists "
                  "all-vs-answerable as exploratory)", pilot)
     L += p1_both(ans, no_ds, th, "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)", pilot)
+    for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
+        L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), "Exploratory — P2 with DeepSWE PASS cases included "
+                      f"(PREREG §11 2026-11-27: the P2 above uses BFCL PASS cases only), {how}", th, pilot)
 
     L += per_model_lines(P.per_model(pass_class_population(ans), models, th))
     L += ["**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error**", "",
@@ -307,7 +310,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += p1_both(ans, no_on, th, f"Exploratory — P1 without the always-on models ({dropped})", pilot)
     # DESIGN section 9: every primary and majority-vote result also without the always-on models
     for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
-        L += p2_lines(P.p2(ans, no_on, th, invalid=inv),
+        L += p2_lines(P.p2(pass_class_population(ans), no_on, th, invalid=inv),
                       f"Exploratory — P2 without the always-on models ({dropped}; majority of {len(no_on)}), {how}", th, pilot)
     for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
         L += p3_lines(P.p3(ans, no_on, th, invalid=inv),

@@ -428,3 +428,21 @@ def test_real_data_refused_without_or_against_manifest(tmp_path, monkeypatch, em
     man.unlink()
     with pytest.raises(PermissionError, match="no raw-results manifest"):
         empty_real(("bfcl",))
+
+
+def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch):
+    """PREREG s11 2026-11-27: P2 (primary and without always-on) sees BFCL PASS cases only; the version with
+    DeepSWE PASS cases appears only in section 5 (exploratory)."""
+    r1, r2, capped = _bfcl_inputs()
+    for d in (r1, r2):
+        d.benchmark[::2] = "deepswe"
+    calls = []
+    real_p2 = P.p2
+    monkeypatch.setattr(P, "p2", lambda ds, maj, th, invalid="error": calls.append(
+        set(ds.subset(ds.labels == "pass").benchmark)) or real_p2(ds, maj, th, invalid))
+    text = RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.CI_NOTES.clear()
+    assert sum(c <= {"bfcl"} for c in calls) == 4                 # primary + secondary, with and without always-on
+    assert sum("deepswe" in c for c in calls) == 2                # the inclusive exploratory version, both treatments
+    sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
+    assert "DeepSWE PASS cases included" not in sec4 and sec5.count("P2 with DeepSWE PASS cases included") == 2

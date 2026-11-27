@@ -35,6 +35,8 @@ INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless m
                        "its valid answers (author decision, review #13)",
     "p2_decision": "supported if a-b <= 0.5*(c-b) and the observed-gain CI upper bound < c-b; refuted if that upper "
                    "bound >= c-b; otherwise inconclusive (c-b is the point estimate)",
+    "p2_pass_side": "P2's PASS side uses BFCL PASS cases only (DESIGN 7.4 excludes DeepSWE PASS); the version including "
+                    "DeepSWE PASS cases is reported as exploratory (builder's reading, PREREG section 11, 2026-11-27)",
     "p3_recall": "FAIL-class recall = 1 - FAIL-class error rate (invalid = error in the primary analysis)",
     "common_cases": "each comparison (a P1 result, P3, P2) uses only the cases every model in it answered (DESIGN "
                     "section 9); an invalid answer counts as answered. Within that set, the exclude-invalid analysis "
