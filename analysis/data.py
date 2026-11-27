@@ -12,6 +12,8 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPROVAL = os.path.join(ROOT, "analysis", "APPROVED_REAL_RUN")
+RESULTS = os.path.join(ROOT, "results")
+RAW_MANIFEST = os.path.join(ROOT, "results", "raw_manifest.json")   # committed after the last model call
 ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
 ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
@@ -88,6 +90,28 @@ def verdicts_from_records(records, models, case_ids, expected_prompt_hash, setti
     return out
 
 
+def raw_hashes(results_dir=None):
+    """sha256 of every results/raw*.jsonl, by file name."""
+    import glob
+    import hashlib
+    d = results_dir or RESULTS
+    return {os.path.basename(p): hashlib.sha256(open(p, "rb").read()).hexdigest()
+            for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl")))}
+
+
+def check_raw_manifest(results_dir=None, manifest=None):
+    """Refuse to analyse unless every results/raw*.jsonl matches the committed manifest, and the manifest lists
+    exactly the raw files present (none added, none missing)."""
+    manifest = manifest or RAW_MANIFEST
+    if not os.path.exists(manifest):
+        raise PermissionError(f"no raw-results manifest ({os.path.basename(manifest)}): commit it after the last model call")
+    want = json.load(open(manifest))["sha256"]
+    got = raw_hashes(results_dir)
+    bad = sorted(set(want) ^ set(got)) + sorted(k for k in set(want) & set(got) if want[k] != got[k])
+    if bad:
+        raise PermissionError(f"raw results differ from the manifest: {bad}")
+
+
 def check_answerability_hash(path=None, meta=None):
     """The frozen answerability labels must match the sha256 recorded when they were frozen."""
     import hashlib
@@ -102,6 +126,7 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     """Real dataset. Refused unless the approval file exists (see module docstring)."""
     if not os.path.exists(APPROVAL):
         raise PermissionError("real data not approved: create analysis/APPROVED_REAL_RUN after the analysis review")
+    check_raw_manifest()
     import sys
     sys.path.insert(0, ROOT)
     from auditors.prompt import prompt_hash, render

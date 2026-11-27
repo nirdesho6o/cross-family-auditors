@@ -70,6 +70,10 @@ def empty_real(monkeypatch, tmp_path):
     ok = tmp_path / "APPROVED"; ok.write_text("")
     raw = tmp_path / "empty.jsonl"; raw.write_text("")
     monkeypatch.setattr(D, "APPROVAL", str(ok))
+    # results manifest: an empty results dir with a matching (empty) manifest
+    res = tmp_path / "results"; res.mkdir()
+    man = tmp_path / "raw_manifest.json"; man.write_text(json.dumps({"sha256": {}}))
+    monkeypatch.setattr(D, "RESULTS", str(res)); monkeypatch.setattr(D, "RAW_MANIFEST", str(man))
     return lambda b: D.load_real(b, raw=str(raw))
 
 
@@ -406,3 +410,21 @@ def test_per_model_table_exploratory_with_cis_strata_and_pooled():
     pooled = P.pooled_pair(r1, "glm-5.2", "glm-5.3-flash", TH)
     assert pooled["n_cases"] == len(r1.case_ids)
     assert pooled["phi"] == pytest.approx(core.phi(r1.errors("glm-5.2"), r1.errors("glm-5.3-flash")))
+
+
+# ---------------------------------------------------------------- raw-results manifest (user item 4, 2026-11-27)
+
+def test_real_data_refused_without_or_against_manifest(tmp_path, monkeypatch, empty_real):
+    res = tmp_path / "results"
+    (res / "raw.jsonl").write_text('{"a": 1}\n')
+    with pytest.raises(PermissionError, match="differ"):          # file present but not in the manifest
+        empty_real(("bfcl",))
+    man = tmp_path / "raw_manifest.json"
+    man.write_text(json.dumps({"sha256": D.raw_hashes(str(res))}))
+    empty_real(("bfcl",))                                          # matches: allowed
+    (res / "raw.jsonl").write_text('{"a": 2}\n')
+    with pytest.raises(PermissionError, match="differ"):          # changed after the manifest
+        empty_real(("bfcl",))
+    man.unlink()
+    with pytest.raises(PermissionError, match="no raw-results manifest"):
+        empty_real(("bfcl",))
