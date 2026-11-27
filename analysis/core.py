@@ -88,6 +88,55 @@ def ci(values, alpha=0.05):
     return {"lo": float(lo), "hi": float(hi), "share_undefined": float(und), "n_defined": int(len(fin))}
 
 
+def jackknife(stat, n_cases, clusters, level="findings"):
+    """Leave-one-out values of stat: one finding at a time (findings level) or one case (cases level)."""
+    clusters = np.asarray(clusters)
+    if level == "findings":
+        return [stat(np.flatnonzero(clusters != c)) for c in np.unique(clusters)]
+    return [stat(np.delete(np.arange(n_cases), i)) for i in range(n_cases)]
+
+
+def ci_bca(values, theta_hat, jack, alpha=0.05):
+    """Bias-corrected and accelerated percentile CI (Efron 1987) over the defined resamples.
+    Bias correction from the share of resamples below the full-data estimate; acceleration from the
+    (leave-one-finding-out) jackknife. nan bounds if either cannot be estimated."""
+    from scipy.stats import norm
+    v = np.asarray([x for x in values if x is not None], float)
+    fin = v[np.isfinite(v)]
+    und = 1 - len(fin) / len(v) if len(v) else 1.0
+    out = {"lo": math.nan, "hi": math.nan, "share_undefined": float(und), "n_defined": int(len(fin)), "method": "bca"}
+    if len(fin) == 0 or not math.isfinite(theta_hat):
+        return out
+    prop = (np.sum(fin < theta_hat) + 0.5 * np.sum(fin == theta_hat)) / len(fin)
+    if prop <= 0 or prop >= 1:
+        return out
+    z0 = norm.ppf(prop)
+    j = np.asarray([x for x in jack if x is not None and math.isfinite(x)], float)
+    if len(j) < 3:
+        return out
+    d = j.mean() - j
+    den = 6 * (np.sum(d ** 2)) ** 1.5
+    a = float(np.sum(d ** 3) / den) if den > 0 else 0.0
+    qs = []
+    for z in (norm.ppf(alpha / 2), norm.ppf(1 - alpha / 2)):
+        qs.append(100 * norm.cdf(z0 + (z0 + z) / (1 - a * (z0 + z))))
+    lo, hi = np.percentile(fin, qs)
+    out.update(lo=float(lo), hi=float(hi), z0=float(z0), acceleration=a)
+    return out
+
+
+def boot_ci(stat, n_cases, clusters, n_boot, seed, level="findings", method="percentile", jack_stat=None):
+    """Bootstrap CI by the chosen method ('percentile' as pre-registered, or 'bca'). jack_stat: the
+    statistic used for the jackknife and the full-data estimate (defaults to stat)."""
+    vals = bootstrap(stat, n_cases, clusters, n_boot, seed, level)
+    if method == "percentile":
+        return {**ci(vals), "method": "percentile"}
+    if method == "bca":
+        js = jack_stat or stat
+        return ci_bca(vals, js(np.arange(n_cases)), jackknife(js, n_cases, clusters, level))
+    raise ValueError(method)
+
+
 # ---------------------------------------------------------------- permutation null (section 8)
 
 def shuffled_null(x, y, n_perm, seed):

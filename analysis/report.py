@@ -207,7 +207,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         e1, e2 = f1.errors(m), f2.errors(m)
         both = ~(np.isnan(e1) | np.isnan(e2))
         retest[m] = core.phi(e1, e2)
-        c = core.ci(core.bootstrap(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"])) if th["n_boot"] else None
+        c = core.boot_ci(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"],
+                         "findings", th.get("ci_method", "percentile")) if th["n_boot"] else None
         L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c)} |")
     L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
     for a, b in SAME_PAIRS + [EXPLORATORY_PAIR]:

@@ -55,7 +55,7 @@ def test_cross_saturation_fixed_in_bootstrap():
         cp = [x for x in (core.phi(E[a][idx], E[b][idx]) for a, b in kept) if math.isfinite(x)]
         return float(np.mean(sp) - np.mean(cp)) if all(map(math.isfinite, sp)) and cp else math.nan
     manual = core.ci(core.bootstrap(stat, len(d.case_ids), d.findings, TH["n_boot"], TH["seed"]))
-    assert r["ci_findings"] == manual
+    assert {k: r["ci_findings"][k] for k in manual} == manual and r["ci_findings"]["method"] == "percentile"
 
 
 def test_p2_primary_has_no_ties():
@@ -234,3 +234,24 @@ def test_tests_do_not_write_to_results(monkeypatch):
     sys.path.insert(0, os.path.join(ROOT, "tests"))
     L = importlib.import_module("test_leakage")
     assert not os.path.abspath(L.overlaps_out_path()).startswith(os.path.join(ROOT, "results"))
+
+
+def test_bca_matches_a_textbook_case_and_differs_from_percentile_when_skewed():
+    """#7 (implemented early): BCa equals percentile when z0 = 0 and a = 0, and shifts with skew."""
+    vals = list(np.linspace(-1, 1, 2001))
+    c = core.ci_bca(vals, 0.0, [0.1, -0.1, 0.1, -0.1])          # symmetric -> z0 = 0, a = 0
+    p = core.ci(vals)
+    assert c["lo"] == pytest.approx(p["lo"], abs=1e-3) and c["hi"] == pytest.approx(p["hi"], abs=1e-3)
+    skew = list(np.random.default_rng(0).exponential(1.0, 4000))
+    cb = core.ci_bca(skew, 0.7, [0.5, 0.6, 0.9, 1.4, 0.65])
+    assert cb["lo"] != pytest.approx(core.ci(skew)["lo"], abs=1e-3)
+
+
+def test_ci_method_switch_reaches_every_ci():
+    ds = S.make(n_findings=30, planted={S.SAME_PAIRS[0]: {"fail": 0.5}, S.SAME_PAIRS[1]: {"fail": 0.5}}, seed=51)
+    th = {**TH, "n_boot": 100, "ci_method": "bca"}
+    r = P.p1(ds, S.SAME_PAIRS, S.MAJORITY, th)
+    assert r["ci_findings"]["method"] == "bca" and r["ci_cases"]["method"] == "bca"
+    assert all(p["ci_findings"]["method"] == "bca" for p in r["same_pairs"] + r["cross_pairs"])
+    assert P.p2(ds, S.MAJORITY, th)["ci_observed_gain"]["method"] == "bca"
+    assert P.p3(ds, S.MAJORITY, th)["ci_findings"]["method"] == "bca"

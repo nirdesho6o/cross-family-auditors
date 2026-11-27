@@ -65,8 +65,8 @@ def pair_result(ds, a, b, cls, th, invalid="error", null=True):
     out["saturation_ok"] = None if smin is None else (out["errors_a"] >= smin and out["errors_b"] >= smin)
     if nb:
         stat = lambda idx: core.phi(ea[idx], eb[idx])
-        out["ci_findings"] = core.ci(core.bootstrap(stat, len(ea), d.findings, nb, th["seed"], "findings"))
-        out["ci_cases"] = core.ci(core.bootstrap(stat, len(ea), d.findings, nb, th["seed"], "cases"))
+        out["ci_findings"] = core.boot_ci(stat, len(ea), d.findings, nb, th["seed"], "findings", th.get("ci_method", "percentile"))
+        out["ci_cases"] = core.boot_ci(stat, len(ea), d.findings, nb, th["seed"], "cases", th.get("ci_method", "percentile"))
         if null:
             out["shuffled_null"] = core.shuffled_null(ea, eb, nb, th["seed"])
     return out
@@ -114,10 +114,11 @@ def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
     if th["n_boot"]:
         if kept:
             tally = {pr: 0 for pr in kept}
-            res["ci_findings"] = core.ci(core.bootstrap(make_stat(kept, tally), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+            res["ci_findings"] = core.boot_ci(make_stat(kept, tally), len(allidx), d.findings, th["n_boot"], th["seed"],
+                                              "findings", th.get("ci_method", "percentile"), jack_stat=make_stat(kept))
             res["cross_undefined_share"] = {f"{a} / {b}": n / th["n_boot"] for (a, b), n in tally.items()}
-            res["ci_cases"] = core.ci(core.bootstrap(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "cases"))
-        res["ci_findings_inclusive"] = core.ci(core.bootstrap(make_stat(cross), len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+            res["ci_cases"] = core.boot_ci(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "cases", th.get("ci_method", "percentile"))
+        res["ci_findings_inclusive"] = core.boot_ci(make_stat(cross), len(allidx), d.findings, th["n_boot"], th["seed"], "findings", th.get("ci_method", "percentile"))
     res["decision"], res["decision_reason"] = p1_decision(res, th, pilot)
     return res
 
@@ -185,13 +186,9 @@ def p2(ds, majority, th, invalid="error"):
     res["prediction_holds"] = None if frac is None else bool(a - b <= frac * (c - b))
     res["decision"] = "threshold not set"
     if th["n_boot"]:
-        rng = np.random.default_rng(th["seed"])
-        obs = []
-        for _ in range(th["n_boot"]):
-            idx = core.cluster_indices(d.findings, rng)
-            ai, bi, _ = abc(idx)
-            obs.append(ai - bi)
-        res["ci_observed_gain"] = core.ci(obs)
+        gain = lambda idx: (lambda t: t[0] - t[1])(abc(idx))
+        res["ci_observed_gain"] = core.boot_ci(gain, len(labels), d.findings, th["n_boot"], th["seed"], "findings",
+                                               th.get("ci_method", "percentile"))
         res["decision"] = p2_decision(a - b, c - b, res["ci_observed_gain"]["hi"], frac)
     return res
 
@@ -228,7 +225,7 @@ def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
     t = th["p3_min_margin"]
     res["prediction_holds"] = None if t is None else bool(res["margin"] >= t)
     if th["n_boot"]:
-        res["ci_findings"] = core.ci(core.bootstrap(margin, len(allidx), d.findings, th["n_boot"], th["seed"], "findings"))
+        res["ci_findings"] = core.boot_ci(margin, len(allidx), d.findings, th["n_boot"], th["seed"], "findings", th.get("ci_method", "percentile"))
     return res
 
 
