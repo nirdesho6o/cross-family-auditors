@@ -299,3 +299,32 @@ def test_answerability_hash_checked_against_meta(tmp_path, monkeypatch, empty_re
     monkeypatch.setattr(D, "ANSWERABILITY", str(bad))
     with pytest.raises(ValueError, match="does not match"):
         empty_real(("bfcl",))                    # load_real refuses a changed file
+
+
+# ---------------------------------------------------------------- review #8
+
+def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
+    """#8: DESIGN 7.4 - DeepSWE PASS class is not analysed. Every PASS-class computation in the report
+    (PASS-class P1, gemini/gemma PASS row) must see BFCL PASS cases only."""
+    r1, r2, capped = _bfcl_inputs()
+    for d in (r1, r2):
+        d.benchmark[::2] = "deepswe"
+    seen = []
+    real_pair, real_p1 = P.pair_result, P.p1
+
+    def pair_spy(ds, a, b, cls, th, *x, **k):
+        if cls == "pass":
+            seen.append(set(ds.subset(ds.labels == "pass").benchmark))
+        return real_pair(ds, a, b, cls, th, *x, **k)
+
+    def p1_spy(ds, *x, cls="fail", **k):
+        if cls == "pass":
+            seen.append(set(ds.subset(ds.labels == "pass").benchmark))
+        return real_p1(ds, *x, cls=cls, **k)
+
+    monkeypatch.setattr(P, "pair_result", pair_spy)
+    monkeypatch.setattr(P, "p1", p1_spy)
+    RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.CI_NOTES.clear()
+    assert seen and all(s <= {"bfcl"} for s in seen), seen
+    assert int(((r1.labels == "pass") & (r1.benchmark == "deepswe")).sum()) > 0   # there was something to drop

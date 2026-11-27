@@ -133,6 +133,12 @@ def coverage_caveat():
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
+PASS_CLASS_BENCHMARKS = {"bfcl"}   # DESIGN 7.4: DeepSWE PASS class is not analysed (4 cases)
+
+
+def pass_class_population(ds):
+    """Drop PASS-class cases from benchmarks whose PASS class is not analysed (DeepSWE); FAIL cases untouched."""
+    return ds.subset(~((ds.labels == "pass") & ~np.isin(ds.benchmark, list(PASS_CLASS_BENCHMARKS))))
 
 REFUTE_RULE_NOTE = ("> **P1 refutation rule changed after data collection (before accuracy).** PREREG §7 refutes P1 if "
                     "the difference is ≤ 0, or if the CI includes 0 while the point estimate is below the threshold. "
@@ -248,12 +254,12 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += ["**Exploratory — gemini / gemma pair (FAIL and PASS class)**", "",
           "| pair | class | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null | saturation |", "|---|---|---|---|---|---|---|---|---|---|"]
     for cls in ("fail", "pass"):
-        r = P.pair_result(ans, *EXPLORATORY_PAIR, cls, th)
+        r = P.pair_result(pass_class_population(ans), *EXPLORATORY_PAIR, cls, th)
         L.append(pair_row(r, cls).replace(f"| {cls} |", f"| {cls} |", 1))
     L += [""]
 
     L += ["**Exploratory — PASS-class (false-fail) correlation, BFCL only**", ""]
-    L += p1_both(ans, MAJORITY, th, "PASS class, answerable", pilot, cls="pass")
+    L += p1_both(pass_class_population(ans), MAJORITY, th, "PASS class, answerable, BFCL only", pilot, cls="pass")
 
     no_on = [m for m in MAJORITY if m not in ALWAYS_ON]
     L += p1_both(ans, no_on, th, f"Exploratory — P1 without the always-on models ({', '.join(m for m in MAJORITY if m in ALWAYS_ON)})", pilot)
