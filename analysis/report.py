@@ -277,7 +277,15 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += p1_both(pass_class_population(ans), MAJORITY, th, "PASS class, answerable, BFCL only", pilot, cls="pass")
 
     no_on = [m for m in MAJORITY if m not in ALWAYS_ON]
-    L += p1_both(ans, no_on, th, f"Exploratory — P1 without the always-on models ({', '.join(m for m in MAJORITY if m in ALWAYS_ON)})", pilot)
+    dropped = ", ".join(m for m in MAJORITY if m in ALWAYS_ON)
+    L += p1_both(ans, no_on, th, f"Exploratory — P1 without the always-on models ({dropped})", pilot)
+    # DESIGN section 9: every primary and majority-vote result also without the always-on models
+    for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
+        L += p2_lines(P.p2(ans, no_on, th, invalid=inv),
+                      f"Exploratory — P2 without the always-on models ({dropped}; majority of {len(no_on)}), {how}", th, pilot)
+    for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+        L += p3_lines(P.p3(ans, no_on, th, invalid=inv),
+                      f"Exploratory — P3 without the always-on models ({dropped}), {how}", pilot)
     return "\n".join(L) + "\n"
 
 

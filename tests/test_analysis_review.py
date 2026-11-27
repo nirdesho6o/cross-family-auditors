@@ -364,3 +364,21 @@ def test_empty_pass_class_gives_undefined_not_a_crash():
     pop = RP.pass_class_population(ds)
     r = P.pair_result(pop, *RP.EXPLORATORY_PAIR, "pass", {**TH, "n_boot": 20})
     assert r["n_cases"] == 0 and not math.isfinite(r["phi"]) and r["ci_findings"]["n_defined"] == 0
+
+
+# ---------------------------------------------------------------- review #9
+
+def test_majority_vote_results_recomputed_without_always_on(monkeypatch):
+    """#9: DESIGN section 9 - every majority-vote result (P2, P3) is also computed without the always-on models."""
+    r1, r2, capped = _bfcl_inputs()
+    calls = []
+    real_p2, real_p3 = P.p2, P.p3
+    monkeypatch.setattr(P, "p2", lambda ds, maj, th, invalid="error": calls.append(("p2", tuple(maj), invalid)) or real_p2(ds, maj, th, invalid))
+    monkeypatch.setattr(P, "p3", lambda ds, maj, th, invalid="error": calls.append(("p3", tuple(maj), invalid)) or real_p3(ds, maj, th, invalid=invalid))
+    RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.CI_NOTES.clear()
+    no_on = tuple(m for m in RP.MAJORITY if m not in RP.ALWAYS_ON)
+    for fn in ("p2", "p3"):
+        for inv in ("error", "exclude"):
+            assert (fn, tuple(RP.MAJORITY), inv) in calls and (fn, no_on, inv) in calls, (fn, inv, calls)
+    assert len(no_on) % 2 == 1      # still an odd majority set
