@@ -179,3 +179,38 @@ def test_refute_rule_change_flagged_in_report():
          "mean_same": 0, "mean_cross": 0, "n_cross_defined": 1, "n_cross": 1, "median_cross": 0,
          "difference_inclusive": 0, "cross_failing_saturation": [], "same_pairs": [], "cross_pairs": []}
     assert "changes §7" in RP.p1_lines(r, "t")[0]
+
+
+def test_independence_prediction_uses_observed_voting_rule():
+    """#13: per case, majority of the valid voters there (ties dropped), given each model's per-class accuracy."""
+    acc = [0.9, 0.7, 0.6, 0.8, 0.55]
+    # case 0: all five vote; case 1: model 4 invalid -> four voters, ties dropped
+    def brute(ps):
+        win = tie = 0.0
+        for bits in itertools.product([0, 1], repeat=len(ps)):
+            pr = np.prod([p if b else 1 - p for p, b in zip(ps, bits)])
+            k = sum(bits)
+            if 2 * k > len(ps): win += pr
+            elif 2 * k == len(ps): tie += pr
+        return win / (1 - tie)
+    # build a FAIL-class matrix whose valid-answer accuracies are exactly acc: 10 cases per model
+    n = 10
+    C = np.zeros((5, n + 2))
+    for i, a in enumerate(acc):
+        C[i, :n] = [1] * round(a * n) + [0] * (n - round(a * n))
+    C[:, n] = 1; C[:, n + 1] = 1; C[4, n + 1] = np.nan              # the two probe cases
+    accs = [np.nanmean(r) for r in C]
+    labels = np.array(["fail"] * (n + 2))
+    C2 = np.concatenate([C, C], axis=1); labels2 = np.array(["fail"] * (n + 2) + ["pass"] * (n + 2))
+    got = core.independent_majority_ba(C2, labels2)
+    exp_full, exp_four = brute(accs), brute(accs[:4])
+    expected = (n + 1) / (n + 2) * exp_full + 1 / (n + 2) * exp_four            # mean over the class's cases
+    assert got == pytest.approx(expected)
+
+
+def test_independence_prediction_unchanged_when_everyone_votes():
+    C = (np.random.default_rng(0).random((5, 40)) < 0.7).astype(float)
+    labels = np.array(["fail"] * 20 + ["pass"] * 20)
+    exp = np.mean([core.poisson_binomial_at_least([C[i, m].mean() for i in range(5)], 3)
+                   for m in (labels == "fail", labels == "pass")])
+    assert core.independent_majority_ba(C, labels) == pytest.approx(exp)

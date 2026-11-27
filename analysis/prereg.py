@@ -29,7 +29,10 @@ INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless m
     "pilot": "BFCL alone is a descriptive pilot: no verdicts are issued",
     "p2_invalid_vote": "primary: an invalid answer is a vote for the wrong verdict; cases where a majority-set model has "
                        "no response are dropped. Exclude-invalid secondary: majority over the valid votes; ties are "
-                       "dropped and counted (builder's reading; the tie rule was not specified)",
+                       "dropped and counted (approved by the author 2026-11-26)",
+    "p2_independence": "the independence prediction (c) uses the same voting rule as the observed vote: per case, a "
+                       "majority of that case's valid voters, ties dropped, given each model's per-class accuracy on "
+                       "its valid answers (author decision, review #13)",
     "p2_decision": "supported if a-b <= 0.5*(c-b) and the observed-gain CI upper bound < c-b; refuted if that upper "
                    "bound >= c-b; otherwise inconclusive (c-b is the point estimate)",
     "p3_recall": "FAIL-class recall = 1 - FAIL-class error rate (invalid = error in the primary analysis)",

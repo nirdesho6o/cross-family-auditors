@@ -116,25 +116,46 @@ def balanced_accuracy(correct, labels):
     return float(np.mean(accs)) if len(accs) == 2 else math.nan
 
 
-def poisson_binomial_at_least(ps, k):
-    """P(at least k successes) for independent Bernoulli(ps)."""
+def poisson_binomial(ps):
+    """Distribution of the number of successes for independent Bernoulli(ps): array of length len(ps)+1."""
     dist = np.zeros(len(ps) + 1); dist[0] = 1.0
     for p in ps:
         dist[1:] = dist[1:] * (1 - p) + dist[:-1] * p
         dist[0] *= (1 - p)
-    return float(dist[k:].sum())
+    return dist
+
+
+def poisson_binomial_at_least(ps, k):
+    """P(at least k successes) for independent Bernoulli(ps)."""
+    return float(poisson_binomial(ps)[k:].sum())
 
 
 def independent_majority_ba(correct_matrix, labels):
-    """Balanced accuracy a majority of the models would get if their errors were independent, given
-    each model's per-class accuracy (P2 quantity c). correct_matrix: models x cases (1/0)."""
+    """Balanced accuracy the majority vote would get if the models' errors were independent (P2 quantity c),
+    using the same voting rule as the observed vote: in each case, a majority of the models with a valid
+    answer there (nan = no valid answer), ties dropped. Each model's accuracy is its per-class accuracy
+    over its valid answers. Per case, P(majority correct | not a tie); averaged over the class's cases
+    with at least one valid voter; balanced over the two classes."""
+    C = np.asarray(correct_matrix, float)
     labels = np.asarray(labels)
-    k = correct_matrix.shape[0] // 2 + 1
     accs = []
     for cls in ("fail", "pass"):
         m = labels == cls
         if not m.any():
             return math.nan
-        ps = [float(np.nanmean(row[m])) for row in correct_matrix]
-        accs.append(poisson_binomial_at_least(ps, k))
+        acc = np.array([np.nanmean(row[m]) if np.isfinite(row[m]).any() else np.nan for row in C])
+        per_case = []
+        for j in np.flatnonzero(m):
+            voters = np.isfinite(C[:, j]) & np.isfinite(acc)
+            n = int(voters.sum())
+            if n == 0:
+                continue
+            dist = poisson_binomial(acc[voters])
+            win = dist[n // 2 + 1:].sum()
+            tie = dist[n // 2] if n % 2 == 0 else 0.0
+            if tie < 1:
+                per_case.append(win / (1 - tie))
+        if not per_case:
+            return math.nan
+        accs.append(float(np.mean(per_case)))
     return float(np.mean(accs))
