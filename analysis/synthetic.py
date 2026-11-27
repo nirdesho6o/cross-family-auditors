@@ -61,5 +61,10 @@ def make(n_findings=60, cases_per_finding=3, fail_share=0.6, rates=None, planted
         inv = err[m] & (rng.random(n) < invalid_share)
         v[inv] = "invalid"
         verdicts[m] = v
+    # strata as in cases.jsonl: FAIL cases incorrect-accepted / -rejected-control, PASS cases correct-accepted-control
+    # / correct-rejected (alternating by case index)
+    stratum = np.where(labels == "fail",
+                       np.where(np.arange(n) % 4 == 0, "incorrect-rejected-control", "incorrect-accepted"),
+                       np.where(np.arange(n) % 2 == 0, "correct-accepted-control", "correct-rejected"))
     return Dataset([f"c{i:04d}" for i in range(n)], labels, findings, answerable,
-                   np.array(["synthetic"] * n), verdicts, {"source": "synthetic", "seed": seed})
+                   np.array(["synthetic"] * n), verdicts, {"source": "synthetic", "seed": seed}, stratum)

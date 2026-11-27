@@ -254,17 +254,61 @@ def _error_counts(ds, models, invalid):
     return out
 
 
-def per_model(ds, models, invalid="error"):
-    """Per-model accuracy table (section 2 onwards only)."""
+def per_model(ds, models, th=None, invalid="error"):
+    """Per-model table (DESIGN 7.4; not in PREREG, so reported as exploratory): accuracy, balanced accuracy,
+    FAIL and PASS recall, each with a findings-level CI; recall on each FAIL stratum and false-fail rate on
+    each PASS (control) stratum, with n; invalid count."""
+    nb = (th or {}).get("n_boot") or 0
     out = {}
     for m in models:
         e = ds.errors(m, invalid)
         ok = ~np.isnan(e)
-        out[m] = {"n": int(ok.sum()), "accuracy": float(1 - e[ok].mean()) if ok.any() else math.nan,
-                  "balanced_accuracy": core.balanced_accuracy(1 - e, ds.labels),
-                  "fail_recall": float(1 - np.nanmean(e[ds.labels == "fail"])) if (ds.labels == "fail").any() else math.nan,
-                  "pass_recall": float(1 - np.nanmean(e[ds.labels == "pass"])) if (ds.labels == "pass").any() else math.nan,
-                  "invalid": int(sum(x == "invalid" for x in ds.verdicts[m]))}
+        fail, pas = ds.labels == "fail", ds.labels == "pass"
+        stats = {
+            "accuracy": lambda idx: float(1 - np.nanmean(e[idx])) if np.isfinite(e[idx]).any() else math.nan,
+            "balanced_accuracy": lambda idx: core.balanced_accuracy(1 - e[idx], ds.labels[idx]),
+            "fail_recall": lambda idx: _rate(1 - e[idx][fail[idx]]),
+            "pass_recall": lambda idx: _rate(1 - e[idx][pas[idx]]),
+        }
+        r = {"n": int(ok.sum()), "n_fail": int((ok & fail).sum()), "n_pass": int((ok & pas).sum()),
+             "invalid": int(sum(x == "invalid" for x in ds.verdicts[m]))}
+        allidx = np.arange(len(e))
+        for k, fn in stats.items():
+            r[k] = fn(allidx)
+            if nb:
+                r["ci_" + k] = core.boot_ci(fn, len(e), ds.findings, nb, th["seed"], "findings", th.get("ci_method", "percentile"))
+        r["strata"] = {}
+        if ds.stratum is not None:
+            for st in sorted(set(ds.stratum)):
+                sel = (ds.stratum == st) & ok
+                cls = set(ds.labels[ds.stratum == st])
+                if not sel.any() or len(cls) != 1:
+                    continue
+                cls = cls.pop()
+                if cls == "fail":
+                    r["strata"][st] = {"class": "fail", "metric": "recall", "value": _rate(1 - e[sel]), "n": int(sel.sum())}
+                elif cls == "pass":
+                    r["strata"][st] = {"class": "pass", "metric": "false-fail rate", "value": _rate(e[sel]), "n": int(sel.sum())}
+        out[m] = r
+    return out
+
+
+def _rate(x):
+    x = np.asarray(x, float)
+    x = x[np.isfinite(x)]
+    return float(x.mean()) if len(x) else math.nan
+
+
+def pooled_pair(ds, a, b, th, invalid="error"):
+    """Phi and kappa on error indicators pooled over both classes (DESIGN 7.4; exploratory), findings-level CI."""
+    ea, eb = ds.errors(a, invalid), ds.errors(b, invalid)
+    both = ~(np.isnan(ea) | np.isnan(eb))
+    out = {"pair": [a, b], "n_cases": int(both.sum()), "n_findings": int(len(np.unique(ds.findings[both]))),
+           "errors_a": int(np.nansum(ea[both])), "errors_b": int(np.nansum(eb[both])),
+           "phi": core.phi(ea, eb), "kappa": core.kappa(ea, eb)}
+    if th.get("n_boot"):
+        out["ci_findings"] = core.boot_ci(lambda idx: core.phi(ea[idx], eb[idx]), len(ea), ds.findings, th["n_boot"],
+                                          th["seed"], "findings", th.get("ci_method", "percentile"))
     return out
 
 

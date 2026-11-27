@@ -130,6 +130,28 @@ def p3_lines(p3, title, pilot):
             + [f"| {m} | {f(v)} | {p3['errors'][m]} | {p3['n_valid'][m]} |" for m, v in p3["recall"].items()] + [""])
 
 
+def pair_kind(a, b):
+    return "same" if (a, b) in SAME_PAIRS or (b, a) in SAME_PAIRS else ("gemini/gemma" if {a, b} == set(EXPLORATORY_PAIR) else "cross")
+
+
+def per_model_lines(pm):
+    L = ["**Exploratory — per model (DESIGN 7.4; not a PREREG analysis), answerable, invalid = error; PASS cases BFCL only**", "",
+         "| model | n (FAIL/PASS) | accuracy | balanced acc. | FAIL recall | PASS recall | invalid |", "|---|---|---|---|---|---|---|"]
+    for m, v in pm.items():
+        L.append(f"| {m} | {v['n']} ({v['n_fail']}/{v['n_pass']}) | " + " | ".join(
+            f"{f(v[k])} {fci(v.get('ci_' + k))}" for k in ("accuracy", "balanced_accuracy", "fail_recall", "pass_recall"))
+            + f" | {v['invalid']} |")
+    strata = sorted({st for v in pm.values() for st in v["strata"]})
+    if strata:
+        L += ["", "By stratum (FAIL strata: recall; PASS control strata: false-fail rate; n per cell):", "",
+              "| model | " + " | ".join(strata) + " |", "|---|" + "---|" * len(strata)]
+        for m, v in pm.items():
+            cells = [(f"{v['strata'][st]['metric']} {f(v['strata'][st]['value'])} (n {v['strata'][st]['n']})"
+                      if st in v["strata"] else "n/a") for st in strata]
+            L.append(f"| {m} | " + " | ".join(cells) + " |")
+    return L + [""]
+
+
 # ---------------------------------------------------------------- the report
 
 def p1_both(ds, majority, th, title, pilot, cls="fail"):
@@ -219,11 +241,6 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), title, th, pilot)
     for inv, title in (("error", "P3 (primary: invalid = error)"), ("exclude", "P3 (secondary: invalid excluded)")):
         L += p3_lines(P.p3(ans, MAJORITY, th, invalid=inv), title, pilot)
-    pm = P.per_model(ans, models)
-    L += ["Per-model (answerable, invalid = error):", "", "| model | n | accuracy | balanced acc. | FAIL recall | PASS recall | invalid |",
-          "|---|---|---|---|---|---|---|"]
-    L += [f"| {m} | {v['n']} | {f(v['accuracy'])} | {f(v['balanced_accuracy'])} | {f(v['fail_recall'])} | {f(v['pass_recall'])} | {v['invalid']} |"
-          for m, v in pm.items()] + [""]
 
     # 5
     L += ["## 5. Exploratory (not pre-registered predictions)", ""]
@@ -232,12 +249,21 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
                  "all-vs-answerable as exploratory)", pilot)
     L += p1_both(ans, no_ds, th, "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)", pilot)
 
+    L += per_model_lines(P.per_model(pass_class_population(ans), models, th))
+    L += ["**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error**", "",
+          "| pair | type | n | errors a/b | phi | kappa | findings CI |", "|---|---|---|---|---|---|---|"]
+    pp = pass_class_population(ans)
+    for a, b in itertools.combinations(models, 2):
+        r = P.pooled_pair(pp, a, b, th)
+        L.append(f"| {a} / {b} | {pair_kind(a, b)} | {r['n_cases']} | {r['errors_a']}/{r['errors_b']} | {f(r['phi'])} | "
+                 f"{f(r['kappa'])} | {fci(r.get('ci_findings'))} |")
+    L += [""]
+
     L += ["**Exploratory — every pair, FAIL class, answerable, invalid = error**", "",
           "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
           "|---|---|---|---|---|---|---|---|---|---|"]
     for a, b in itertools.combinations(models, 2):
-        kind = "same" if (a, b) in SAME_PAIRS or (b, a) in SAME_PAIRS else ("gemini/gemma" if {a, b} == set(EXPLORATORY_PAIR) else "cross")
-        L.append(pair_row(P.pair_result(ans, a, b, "fail", th), kind))
+        L.append(pair_row(P.pair_result(ans, a, b, "fail", th), pair_kind(a, b)))
     L += [""]
 
     if cap32k_subs:
@@ -295,6 +321,8 @@ def synthetic_inputs(seed=0):
     r1 = S.make(n_findings=16, cases_per_finding=3, fail_share=0.6, planted=planted, invalid_share=0.2, seed=seed, answerable_share=0.8)
     r2 = S.make(planted=planted, invalid_share=0.2, seed=seed + 1, base=r1)   # same cases, fresh errors
     capped = {"glm-5.2": {r1.case_ids[i]: "fail" for i, x in enumerate(r1.verdicts["glm-5.2"]) if x == "invalid"}}
+    for d in (r1, r2):           # stands in for the BFCL pilot, so its PASS class is analysed as BFCL's is
+        d.benchmark[:] = "bfcl"
     return r1, r2, capped
 
 

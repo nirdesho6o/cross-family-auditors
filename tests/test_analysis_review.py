@@ -382,3 +382,27 @@ def test_majority_vote_results_recomputed_without_always_on(monkeypatch):
         for inv in ("error", "exclude"):
             assert (fn, tuple(RP.MAJORITY), inv) in calls and (fn, no_on, inv) in calls, (fn, inv, calls)
     assert len(no_on) % 2 == 1      # still an odd majority set
+
+
+# ---------------------------------------------------------------- review #15
+
+def test_per_model_table_exploratory_with_cis_strata_and_pooled():
+    """#15: the per-model table is labelled exploratory (it is DESIGN 7.4, not PREREG), carries CIs, reports
+    false-fail rate per PASS control stratum, and pooled phi/kappa is reported."""
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    RP.CI_NOTES.clear()
+    pre5, sec5 = text.split("## 5. Exploratory")
+    assert "| model | n | accuracy" not in pre5 and "per-model" not in pre5.lower()   # not in the pre-registered sections
+    assert "Exploratory — per model" in sec5 and "pooled phi / kappa" in sec5
+    assert "false-fail rate" in sec5 and "correct-accepted-control" in sec5 and "correct-rejected" in sec5
+    pm = P.per_model(r1, ["glm-5.2"], {**TH, "n_boot": 30})["glm-5.2"]
+    for k in ("accuracy", "balanced_accuracy", "fail_recall", "pass_recall"):
+        assert pm["ci_" + k]["n_defined"] > 0
+    st = pm["strata"]["correct-rejected"]
+    sel = (r1.stratum == "correct-rejected")
+    assert st["metric"] == "false-fail rate" and st["n"] == int(sel.sum())
+    assert st["value"] == pytest.approx(np.mean(r1.errors("glm-5.2")[sel]))
+    pooled = P.pooled_pair(r1, "glm-5.2", "glm-5.3-flash", TH)
+    assert pooled["n_cases"] == len(r1.case_ids)
+    assert pooled["phi"] == pytest.approx(core.phi(r1.errors("glm-5.2"), r1.errors("glm-5.3-flash")))
