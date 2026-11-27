@@ -95,7 +95,17 @@ def coverage_caveat():
             "analysis/coverage_study.py): " + "; ".join(parts) + ". At the BFCL size the intervals are too narrow.")
 
 
+CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
+
+
+def is_pilot(ds):
+    """PREREG section 11 (2026-11-26): verdicts only on BFCL + DeepSWE; anything else is a descriptive pilot."""
+    return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark)
+
+
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
+    """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot."""
+    pilot = pilot or is_pilot(run1)
     models = list(run1.verdicts)
     ans = run1.subset(run1.answerable)
     L = ["# Cross-family auditor error correlation: analysis report", "",

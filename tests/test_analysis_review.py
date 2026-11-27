@@ -117,7 +117,6 @@ def _bfcl_inputs():
     return r1, r2, capped
 
 
-@pytest.mark.xfail(strict=True, reason="REVIEW: pilot mode is a default argument, not derived from the benchmarks in the data")
 def test_bfcl_only_data_never_gets_verdicts():
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped, pilot=False)
