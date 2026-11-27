@@ -34,11 +34,28 @@ def f(x, nd=3):
     return "undefined" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x:.{nd}f}"
 
 
-def fci(c):
+CI_NOTES = {}   # set by build(): in the pilot, a coverage note printed next to every CI
+
+
+def fci(c, kind="other"):
+    """kind 'phi': a findings-level CI for a phi (simulated coverage available); 'other': anything else."""
     if not c:
         return "n/a"
     s = f"[{f(c['lo'])}, {f(c['hi'])}]"
-    return s + (f" ({c['share_undefined']:.0%} undefined)" if c["share_undefined"] > 0 else "")
+    s += f" ({c['share_undefined']:.0%} undefined)" if c["share_undefined"] > 0 else ""
+    note = CI_NOTES.get(kind)
+    return s + (f" [{note}]" if note else "")
+
+
+def pilot_ci_notes(method):
+    """Coverage notes for the pilot: simulated coverage at BFCL's real size for phi CIs (by method);
+    other statistics' coverage was not simulated."""
+    rows = [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real" and r.get("method", "percentile") == method] \
+        if os.path.exists(COVERAGE_FILE) else []
+    cov = sorted(r["coverage"] for r in rows)
+    phi = (f"sim. coverage {cov[0]:.0%}–{cov[-1]:.0%} at BFCL size ({method})" if cov
+           else "coverage not simulated (run analysis/coverage_study.py)")
+    return {"phi": phi, "other": "coverage not simulated for this statistic"}
 
 
 # ---------------------------------------------------------------- section 1 (no labels)
@@ -80,10 +97,10 @@ def p1_lines(r, title):
 
 def pair_row(p, kind):
     nl = p.get("shuffled_null")
-    null = f"{f(nl['mean'])} [{f(nl['lo'])}, {f(nl['hi'])}]" if nl else "n/a"
+    null = f"{f(nl['mean'])} (band {f(nl['lo'])} to {f(nl['hi'])})" if nl else "n/a"
     sat = {True: "ok", False: "NOT interpretable", None: "threshold not set"}[p["saturation_ok"]]
     return (f"| {p['pair'][0]} / {p['pair'][1]} | {kind} | {p['n_cases']} | {p['errors_a']}/{p['errors_b']} | {f(p['phi'])} | "
-            f"{f(p['kappa'])} | {fci(p.get('ci_findings'))} | {fci(p.get('ci_cases'))} | {null} | {sat} |")
+            f"{f(p['kappa'])} | {fci(p.get('ci_findings'), 'phi')} | {fci(p.get('ci_cases'))} | {null} | {sat} |")
 
 
 # ---------------------------------------------------------------- the report
@@ -102,14 +119,17 @@ def coverage_caveat():
     if not os.path.exists(COVERAGE_FILE):
         return "Simulated coverage: not computed (run analysis/coverage_study.py)."
     rows = [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real"]
+    rows.sort(key=lambda r: (r.get("method", "percentile") != "percentile", -r["planted_phi"]))
     if not rows:
         return "Simulated coverage at BFCL's real size: not computed (re-run analysis/coverage_study.py)."
     r0 = rows[0]
-    parts = [f"planted phi {r['planted_phi']}: {r['coverage']:.0%} (mean width {r['mean_ci_width']:.2f})" for r in rows]
+    parts = [f"{r.get('method', 'percentile')}, planted phi {r['planted_phi']}: {r['coverage']:.0%} "
+             f"(mean width {r['mean_ci_width']:.2f})" for r in rows]
     return (f"Simulated coverage of the nominal 95% findings-level percentile CI for phi at BFCL's real answerable "
             f"FAIL size ({r0['fail_cases']} cases, {r0['n_findings']} findings; error rate {r0['error_rate_assumed']} "
             f"assumed; {r0['reps']} synthetic datasets, analysis/coverage_study.py): " + "; ".join(parts)
-            + ". The intervals are too narrow at this size.")
+            + ". Both fall short of nominal 95% at this size (PREREG §11 threshold: 92%); coverage was simulated "
+            "only for phi, so other intervals carry no coverage figure.")
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
@@ -128,6 +148,9 @@ def is_pilot(ds):
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot."""
     pilot = pilot or is_pilot(run1)
+    CI_NOTES.clear()
+    if pilot:
+        CI_NOTES.update(pilot_ci_notes(th.get("ci_method", "percentile")))
     models = list(run1.verdicts)
     ans = run1.subset(run1.answerable)
     L = ["# Cross-family auditor error correlation: analysis report", "",
@@ -209,7 +232,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         retest[m] = core.phi(e1, e2)
         c = core.boot_ci(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"],
                          "findings", th.get("ci_method", "percentile")) if th["n_boot"] else None
-        L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c)} |")
+        L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c, 'phi')} |")
     L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
     for a, b in SAME_PAIRS + [EXPLORATORY_PAIR]:
         ph = core.phi(f1.errors(a), f1.errors(b))

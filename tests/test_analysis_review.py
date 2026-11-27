@@ -217,8 +217,10 @@ def test_independence_prediction_unchanged_when_everyone_votes():
 
 
 def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
-    rows = [{"label": "bfcl_real", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.5, "reps": 200,
+    rows = [{"label": "bfcl_real", "method": "percentile", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.5, "reps": 200,
              "error_rate_assumed": 0.3, "coverage": 0.9, "mean_ci_width": 0.78},
+            {"label": "bfcl_real", "method": "percentile", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.0, "reps": 200,
+             "error_rate_assumed": 0.3, "coverage": 0.81, "mean_ci_width": 0.79},
             {"label": "40_findings", "n_findings": 36, "fail_cases": 76, "planted_phi": 0.5, "reps": 200,
              "error_rate_assumed": 0.3, "coverage": 0.915, "mean_ci_width": 0.43}]
     f = tmp_path / "cov.json"; f.write_text(json.dumps(rows))
@@ -255,3 +257,14 @@ def test_ci_method_switch_reaches_every_ci():
     assert all(p["ci_findings"]["method"] == "bca" for p in r["same_pairs"] + r["cross_pairs"])
     assert P.p2(ds, S.MAJORITY, th)["ci_observed_gain"]["method"] == "bca"
     assert P.p3(ds, S.MAJORITY, th)["ci_findings"]["method"] == "bca"
+
+
+def test_pilot_report_prints_coverage_next_to_every_ci():
+    r1, r2, capped = _bfcl_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    ci_lines = [l for l in text.splitlines() if "CI [" in l or "] (" in l or l.count("[") >= 2 and l.startswith("|")]
+    import re
+    n_ci = len(re.findall(r"\[-?\d\.\d{3}, -?\d\.\d{3}\]|\[undefined, undefined\]", text))
+    n_notes = len(re.findall(r"\[(sim\. coverage [^\]]+|coverage not simulated[^\]]*)\]", text))
+    assert n_ci > 0 and n_notes == n_ci, (n_ci, n_notes)
+    RP.CI_NOTES.clear()

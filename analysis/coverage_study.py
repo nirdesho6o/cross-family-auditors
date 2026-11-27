@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from analysis import prereg as P, synthetic as S
+from analysis import core, synthetic as S
 
 GLM = ("glm-5.2", "glm-5.3-flash")
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "analysis_coverage_synthetic.json")
@@ -33,25 +33,33 @@ CONFIGS = [  # label, builder
 
 
 def run(reps=200, n_boot=500):
+    """Percentile and BCa coverage from the same bootstrap resamples per dataset."""
     out = []
     for label, make in CONFIGS:
         for planted in (0.5, 0.0):
-            cover = undefined = width = 0
+            stats = {m: {"cover": 0, "width": 0.0, "undefined": 0} for m in ("percentile", "bca")}
             nf = nc = 0
             for s in range(reps):
                 ds = make(10_000 + s, planted)
                 f = ds.subset(ds.labels == "fail")
                 nf, nc = len(np.unique(f.findings)), len(f.case_ids)
-                r = P.pair_result(ds, *GLM, "fail", {"saturation_min_errors": 5, "n_boot": n_boot, "seed": s}, null=False)
-                c = r["ci_findings"]
-                if c["n_defined"] == 0:
-                    undefined += 1; continue
-                cover += c["lo"] <= planted <= c["hi"]; width += c["hi"] - c["lo"]
-            n_ok = reps - undefined
-            out.append({"label": label, "n_findings": nf, "fail_cases": nc, "planted_phi": planted, "reps": reps,
-                        "error_rate_assumed": 0.3, "coverage": round(cover / n_ok, 3) if n_ok else None,
-                        "mean_ci_width": round(width / n_ok, 3) if n_ok else None, "reps_all_undefined": undefined})
-            print(out[-1], flush=True)
+                ea, eb = f.errors(GLM[0]), f.errors(GLM[1])
+                stat = lambda idx: core.phi(ea[idx], eb[idx])
+                vals = core.bootstrap(stat, len(ea), f.findings, n_boot, s, "findings")
+                cis = {"percentile": core.ci(vals),
+                       "bca": core.ci_bca(vals, stat(np.arange(len(ea))), core.jackknife(stat, len(ea), f.findings))}
+                for m, c in cis.items():
+                    if not (np.isfinite(c["lo"]) and np.isfinite(c["hi"])):
+                        stats[m]["undefined"] += 1; continue
+                    stats[m]["cover"] += c["lo"] <= planted <= c["hi"]; stats[m]["width"] += c["hi"] - c["lo"]
+            for m, st in stats.items():
+                n_ok = reps - st["undefined"]
+                out.append({"label": label, "method": m, "n_findings": nf, "fail_cases": nc, "planted_phi": planted,
+                            "reps": reps, "n_boot": n_boot, "error_rate_assumed": 0.3,
+                            "coverage": round(st["cover"] / n_ok, 3) if n_ok else None,
+                            "mean_ci_width": round(st["width"] / n_ok, 3) if n_ok else None,
+                            "reps_ci_undefined": st["undefined"]})
+                print(out[-1], flush=True)
     return out
 
 
