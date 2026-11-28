@@ -446,3 +446,36 @@ def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch):
     assert sum("deepswe" in c for c in calls) == 2                # the inclusive exploratory version, both treatments
     sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
     assert "DeepSWE PASS cases included" not in sec4 and sec5.count("P2 with DeepSWE PASS cases included") == 2
+
+
+# ---------------------------------------------------------------- retried requests (user check, 2026-11-28)
+
+def test_error_then_ok_record_uses_ok_and_is_not_a_duplicate():
+    """A request that failed (error / quota_exhausted record, no response) and was later answered (ok record)
+    for the same model, case, hashes and replicate: the loader takes the ok verdict and does not raise the
+    duplicate error. Record shapes as the runner writes them."""
+    key = {"model": "m", "case_id": "c1", "prompt_hash": "p1", "settings_hash": "s1", "replicate": 2}
+    recs = [{**key, "status": "error", "parsed": None, "error": "HTTP 503", "retryable": False},
+            {**key, "status": "quota_exhausted", "parsed": None, "error": "HTTP 429 daily quota", "retryable": True},
+            {**key, "status": "ok", "parsed": "fail"},
+            {**key, "case_id": "c2", "status": "error", "parsed": None, "error": "HTTP 429"}]   # never answered
+    v = D.verdicts_from_records(recs, ["m"], ["c1", "c2"], {"c1": "p1", "c2": "p1"}, {"m": "s1"}, replicate=2)
+    assert list(v["m"]) == ["fail", None]
+    # an error record AFTER the ok record changes nothing either
+    v = D.verdicts_from_records([recs[2], recs[0]], ["m"], ["c1"], {"c1": "p1"}, {"m": "s1"}, replicate=2)
+    assert list(v["m"]) == ["fail"]
+    # while two ok records are still refused
+    with pytest.raises(ValueError, match="duplicate"):
+        D.verdicts_from_records([recs[2], recs[2]], ["m"], ["c1"], {"c1": "p1"}, {"m": "s1"}, replicate=2)
+
+
+def test_real_raw_files_retried_cases_resolve_to_their_ok_record():
+    """On the committed raw files (no labels read): every (model, case, replicate) with an error record and a
+    later ok record has exactly one ok record, so the loader's duplicate check cannot fire on it."""
+    import collections
+    for f, rep in (("raw.jsonl", 1), ("raw_rep2.jsonl", 2)):
+        recs = [json.loads(l) for l in open(os.path.join(ROOT, "results", f)) if l.strip()]
+        ok = collections.Counter((r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] == "ok")
+        retried = {(r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] != "ok"}
+        assert all(ok[k] <= 1 for k in ok), f
+        assert sum(ok[k] == 1 for k in retried) >= 1, f
