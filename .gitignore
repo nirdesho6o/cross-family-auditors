@@ -2,3 +2,9 @@ cache/
 __pycache__/
 .env
 results/.gemini_daily.lock
+.claude/
+.pytest_cache/
+*.pyc
+venv*/
+.venv/
+leakage.xml
