@@ -1,0 +1,13 @@
+{
+ "written_at": "2026-11-30T12:10:37+00:00",
+ "records": {
+  "raw.jsonl": 372,
+  "raw_cap32k.jsonl": 13,
+  "raw_rep2.jsonl": 364
+ },
+ "sha256": {
+  "raw.jsonl": "5f029100013fcf14b36092ae2c9ba43d299351df7131cedad4330743b4a50da3",
+  "raw_cap32k.jsonl": "60dd7d7879277793f84e85bf4b43aaab66438bde2750232ebf33bf25b47dd800",
+  "raw_rep2.jsonl": "0d3748c4fcdcd281093833b7aa97cdb0b4d54b2576b50d64f4cac713e72fbe1a"
+ }
+}
