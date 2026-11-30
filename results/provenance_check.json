@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-11-27T17:05:43+00:00",
+ "checked_at": "2026-11-30T12:10:17+00:00",
  "not_stored": [
   "literal request body",
   "endpoint / base_url (provider)",
@@ -7,14 +7,14 @@
  ],
  "files": {
   "raw.jsonl": {
-   "records": 360,
+   "records": 372,
    "status": {
-    "ok": 340,
+    "ok": 352,
     "error": 18,
     "quota_exhausted": 2
    },
    "param_mismatches": 0,
-   "verdict_checked": 340,
+   "verdict_checked": 352,
    "verdict_mismatches": 0,
    "param_detail": [],
    "verdict_detail": []
@@ -31,13 +31,14 @@
    "verdict_detail": []
   },
   "raw_rep2.jsonl": {
-   "records": 316,
+   "records": 364,
    "status": {
-    "ok": 308,
-    "error": 8
+    "ok": 352,
+    "error": 9,
+    "quota_exhausted": 3
    },
    "param_mismatches": 0,
-   "verdict_checked": 308,
+   "verdict_checked": 352,
    "verdict_mismatches": 0,
    "param_detail": [],
    "verdict_detail": []
