@@ -77,7 +77,7 @@ def empty_real(monkeypatch, tmp_path):
     (res / "raw.jsonl").write_text("")
     man = tmp_path / "raw_manifest.json"; man.write_text(json.dumps({"sha256": D.raw_hashes(str(res))}))
     monkeypatch.setattr(D, "RESULTS", str(res)); monkeypatch.setattr(D, "RAW_MANIFEST", str(man))
-    monkeypatch.setattr(D, "manifest_at_tag", lambda tag=D.FROZEN_TAG: man.read_bytes())
+    monkeypatch.setattr(D, "manifest_at_tag", lambda: man.read_bytes())
     return lambda b, **k: D.load_real(b, **k)
 
 
@@ -613,9 +613,49 @@ def test_manifest_file_read_is_the_file_hashed(tmp_path, monkeypatch, empty_real
 
 def test_manifest_must_equal_its_blob_at_the_frozen_tag(tmp_path, monkeypatch, empty_real):
     """review-2 #2: a manifest rewritten after the data-frozen tag (e.g. deleted and regenerated) is refused."""
-    monkeypatch.setattr(D, "manifest_at_tag", lambda tag=D.FROZEN_TAG: b'{"sha256": {}}')
+    monkeypatch.setattr(D, "manifest_at_tag", lambda: b'{"sha256": {}}')
     with pytest.raises(PermissionError, match="differs from its blob at tag data-frozen-v1"):
         empty_real(("bfcl",))
+
+
+def _frozen_clone(tmp_path):
+    """A throwaway local clone with tags, its manifest changed and committed (the real repo is never touched)."""
+    import subprocess
+    c = tmp_path / "clone"
+    run = lambda *a: subprocess.run(["git", "-C", str(c), *a], check=True, capture_output=True)
+    subprocess.run(["git", "clone", "-q", "--no-recurse-submodules", ROOT, str(c)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(c), "fetch", "-q", "--tags", ROOT], check=True, capture_output=True)
+    m = c / "results" / "raw_manifest.json"
+    d = json.loads(m.read_text()); d["written_at"] = "2099-01-01T00:00:00+00:00"; m.write_text(json.dumps(d, indent=1))
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "changed manifest")
+    new = subprocess.run(["git", "-C", str(c), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    return c, run, new
+
+
+def test_frozen_pin_retag_refused(tmp_path, monkeypatch):
+    """review-3: re-pointing the tag at a commit with a changed manifest is refused."""
+    c, run, new = _frozen_clone(tmp_path)
+    monkeypatch.setattr(D, "ROOT", str(c))
+    assert D.manifest_at_tag() == open(D.RAW_MANIFEST, "rb").read()          # the clone, before re-tagging
+    run("-c", "user.name=t", "-c", "user.email=t@t", "tag", "-f", "-a", "data-frozen-v1", "-m", "re-tag", new)
+    with pytest.raises(PermissionError, match="not the pinned a486a685"):
+        D.check_raw_manifest(str(c / "results"), str(c / "results" / "raw_manifest.json"))
+
+
+def test_frozen_pin_shadow_ref_refused(tmp_path, monkeypatch):
+    """review-3: a ref refs/data-frozen-v1 (looked up before refs/tags/ by git) pointing at the changed manifest's
+    commit does not make the changed manifest pass."""
+    c, run, new = _frozen_clone(tmp_path)
+    run("update-ref", "refs/data-frozen-v1", new)
+    monkeypatch.setattr(D, "ROOT", str(c))
+    with pytest.raises(PermissionError, match="differs from its blob"):
+        D.check_raw_manifest(str(c / "results"), str(c / "results" / "raw_manifest.json"))
+
+
+def test_frozen_pin_manifest_sha256_checked(monkeypatch):
+    monkeypatch.setattr(D, "FROZEN_MANIFEST_SHA256", "0" * 64)
+    with pytest.raises(PermissionError, match="pinned sha256"):
+        D.manifest_at_tag()
 
 
 def test_committed_manifest_equals_blob_at_data_frozen_v1():
@@ -625,6 +665,9 @@ def test_committed_manifest_equals_blob_at_data_frozen_v1():
     assert subprocess.run(["git", "-C", ROOT, "rev-parse", "data-frozen-v1^{commit}"], capture_output=True,
                           text=True).stdout.startswith("a486a68")
     assert D.manifest_at_tag() == open(D.RAW_MANIFEST, "rb").read()
+    assert D.FROZEN_COMMIT == "a486a685e0f639aced7242a77384f6c72d83b37d"
+    import hashlib
+    assert hashlib.sha256(open(D.RAW_MANIFEST, "rb").read()).hexdigest() == D.FROZEN_MANIFEST_SHA256
 
 
 def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch, tmp_path):

@@ -14,7 +14,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPROVAL = os.path.join(ROOT, "analysis", "APPROVED_REAL_RUN")
 RESULTS = os.path.join(ROOT, "results")
 RAW_MANIFEST = os.path.join(ROOT, "results", "raw_manifest.json")   # committed after the last model call
-FROZEN_TAG = "data-frozen-v1"   # annotated tag on the commit that added the manifest (a486a68)
+FROZEN_TAG = "data-frozen-v1"   # annotated tag on the commit that added the manifest
+# review-3: pinned in code, so re-tagging, a shadow ref (refs/data-frozen-v1) or a regenerated manifest is
+# refused; changing the pin is a visible code edit.
+FROZEN_REF = "refs/tags/" + FROZEN_TAG
+FROZEN_COMMIT = "a486a685e0f639aced7242a77384f6c72d83b37d"
+FROZEN_MANIFEST_SHA256 = "ce1d25497d8e01be132cea6494fad35f7eabfa24ebe95469b624b19bc963f991"
 ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
 ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
@@ -100,12 +105,22 @@ def raw_hashes(results_dir=None):
             for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl")))}
 
 
-def manifest_at_tag(tag=FROZEN_TAG):
-    """Bytes of results/raw_manifest.json as committed at the data-frozen tag."""
+def manifest_at_tag():
+    """Bytes of results/raw_manifest.json at the frozen commit. The tag is resolved by its full name
+    (refs/tags/data-frozen-v1, so a ref refs/data-frozen-v1 cannot shadow it) and must point to FROZEN_COMMIT;
+    the blob is read from that commit by SHA and must have FROZEN_MANIFEST_SHA256 (review-3)."""
+    import hashlib
     import subprocess
-    r = subprocess.run(["git", "-C", ROOT, "show", f"{tag}:results/raw_manifest.json"], capture_output=True)
+    git = lambda *a: subprocess.run(["git", "-C", ROOT, *a], capture_output=True)
+    r = git("rev-parse", "--verify", "--quiet", FROZEN_REF + "^{commit}")
+    got = r.stdout.decode().strip()
+    if r.returncode != 0 or got != FROZEN_COMMIT:
+        raise PermissionError(f"{FROZEN_REF} resolves to {got or 'nothing'}, not the pinned {FROZEN_COMMIT}")
+    r = git("show", f"{FROZEN_COMMIT}:results/raw_manifest.json")
     if r.returncode != 0:
-        raise PermissionError(f"cannot read results/raw_manifest.json at tag {tag}: {r.stderr.decode().strip()}")
+        raise PermissionError(f"cannot read results/raw_manifest.json at {FROZEN_COMMIT}: {r.stderr.decode().strip()}")
+    if hashlib.sha256(r.stdout).hexdigest() != FROZEN_MANIFEST_SHA256:
+        raise PermissionError(f"results/raw_manifest.json at {FROZEN_COMMIT} does not have the pinned sha256")
     return r.stdout
 
 
