@@ -88,13 +88,27 @@ def test_answerable_join_uses_final_label_yes(empty_real):
     assert all(all(x is None for x in v) for v in ds.verdicts.values())
 
 
-@pytest.mark.xfail(strict=True, reason="REVIEW: DeepSWE cases have no answerability label and are silently set to not answerable")
 def test_deepswe_answerability_not_silently_false(empty_real):
-    try:
-        ds = empty_real(("bfcl", "deepswe"))
-    except (AssertionError, KeyError, ValueError):
-        return                                   # refusing is acceptable
-    assert ds.answerable[ds.benchmark == "deepswe"].any()
+    """review-1 #1 (silent-drop half), review-2 #1: DeepSWE cases have no answerability label yet; loading them
+    is refused instead of setting them to not answerable."""
+    with pytest.raises(ValueError, match="no answerability label.*deepswe: 71"):
+        empty_real(("bfcl", "deepswe"))
+    empty_real(("bfcl",))                        # BFCL alone is fully labelled and still loads
+
+
+def test_is_pilot_uses_the_answerable_population():
+    """review-2 #1: BFCL + DeepSWE data where no DeepSWE case is answerable is a pilot (verdicts would be computed
+    on BFCL answerable cases alone), so no verdict is printed."""
+    r1, r2, capped = _bfcl_inputs()
+    for d in (r1, r2):
+        d.benchmark[::2] = "deepswe"
+        d.answerable[d.benchmark == "deepswe"] = False
+    assert "deepswe" in set(r1.benchmark) and RP.is_pilot(r1)
+    text = RP.build(r1, r2, {**TH, "n_boot": 0}, capped, pilot=False)
+    RP.CI_NOTES.clear()
+    assert "decision: **no verdict" in text
+    for v in ("decision: **supported", "decision: **refuted", "decision: **inconclusive", "Prediction holds:"):
+        assert v not in text, v
 
 
 def test_duplicate_records_refused():

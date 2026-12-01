@@ -196,8 +196,10 @@ REFUTE_RULE_NOTE = ("> **P1 refutation rule changed after data collection (befor
 
 
 def is_pilot(ds):
-    """PREREG section 11 (2026-11-26): verdicts only on BFCL + DeepSWE; anything else is a descriptive pilot."""
-    return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark)
+    """PREREG section 11 (2026-11-26): verdicts only on BFCL + DeepSWE; anything else is a descriptive pilot.
+    Decided on the answerable population the verdicts are computed on (review-2 #1): a confirmatory benchmark
+    whose cases are all not answerable does not count as present."""
+    return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark[np.asarray(ds.answerable, bool)])
 
 
 PILOT_FIRST_LINE = ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; these results are "

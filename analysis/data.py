@@ -139,9 +139,14 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     cases = [c for c in cases if c["label"] in ("pass", "fail")]
     check_answerability_hash()
     ans = {r["case_id"]: r["final_label"] for r in map(json.loads, open(ANSWERABILITY))}
+    # review-2 #1 / review-1 #1: a case with no answerability label is refused, never silently not answerable
+    unlabelled = {}
     for c in cases:
-        if c["benchmark"] == "bfcl":
-            assert c["case_id"] in ans, c["case_id"]
+        if c["case_id"] not in ans:
+            unlabelled.setdefault(c["benchmark"], []).append(c["case_id"])
+    if unlabelled:
+        raise ValueError("cases with no answerability label (refusing to treat them as not answerable): "
+                         + "; ".join(f"{b}: {len(v)}" for b, v in sorted(unlabelled.items())))
     ids = [c["case_id"] for c in cases]
     recs = [json.loads(l) for l in open(raw or RAW) if l.strip()]
     v = verdicts_from_records(recs, models, ids, {c["case_id"]: prompt_hash(render(c)) for c in cases},
