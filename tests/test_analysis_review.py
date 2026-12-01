@@ -484,6 +484,20 @@ def test_p2_p3_secondaries_and_error_counts():
     assert any(e_exc["n_valid"][m] < e_err["n_valid"][m] for m in S.MAJORITY)
 
 
+def test_p3_margin_nan_when_any_recall_undefined():
+    """review-2 #8: with one model's FAIL answers all invalid (excluded), its recall is undefined and the margin is
+    NaN whatever the order of the majority list (statistics.median on a list with NaN is order-dependent)."""
+    ds = S.make(n_findings=30, seed=12)
+    v = ds.verdicts["muse-spark-1.3"].copy()
+    v[ds.labels == "fail"] = "invalid"
+    ds.verdicts["muse-spark-1.3"] = v
+    others = [m for m in S.MAJORITY if m != "glm-5.2"]
+    for perm in itertools.permutations(others):
+        r = P.p3(ds, ["glm-5.2", *perm], {**TH, "n_boot": 0}, invalid="exclude")
+        assert not math.isfinite(r["recall"]["muse-spark-1.3"]) and not math.isfinite(r["margin"]), perm
+    assert math.isfinite(P.p3(ds, S.MAJORITY, {**TH, "n_boot": 0}, invalid="error")["margin"])   # defined otherwise
+
+
 def test_report_prints_p3_exclude_invalid_and_case_level_cis():
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)

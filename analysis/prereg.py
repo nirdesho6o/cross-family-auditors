@@ -228,8 +228,12 @@ def p3(ds, majority, th, glm="glm-5.2", invalid="error"):
     R = {m: 1 - d.errors(m, invalid) for m in [glm] + others}
 
     def margin(idx):
-        g = np.nanmean(R[glm][idx])
-        return float(g - statistics.median([np.nanmean(R[m][idx]) for m in others]))
+        """NaN if any model's recall is undefined on idx (review-2 #8): statistics.median over a list holding NaN
+        depends on list order."""
+        rec = [_rate(R[m][idx]) for m in [glm] + others]
+        if not all(math.isfinite(x) for x in rec):
+            return math.nan
+        return float(rec[0] - statistics.median(rec[1:]))
 
     allidx = np.arange(len(d.case_ids))
     res = {"n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
