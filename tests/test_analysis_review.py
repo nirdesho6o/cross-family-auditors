@@ -1,7 +1,7 @@
 """Review tests for analysis/ (2026-11-27). No real responses or verdicts are read: load_real is only
-called on an empty temp raw file, and the one test that opens the committed raw files keeps only each
-record's keys and status (_keys_and_status discards every other field, including parsed and response,
-while parsing; review-2 #10). Tests marked xfail(strict=True) document a defect found in review; they
+called on an empty temp raw file, and the one test that opens the committed raw files runs only with
+REAL_DATA_TESTS=1 and reads only each record's keys and status (_keys_and_status stops at the status value,
+before parsed and response; review-2 #10, review-3 #4). Tests marked xfail(strict=True) document a defect found in review; they
 start passing (and so fail as XPASS) once it is fixed, at which point remove the marker."""
 import itertools
 import json
@@ -734,28 +734,49 @@ def test_error_then_ok_record_uses_ok_and_is_not_a_duplicate():
 
 
 KEY_FIELDS = ("model", "case_id", "prompt_hash", "settings_hash", "replicate", "status")
+REAL_DATA = os.environ.get("REAL_DATA_TESTS") == "1"
 
 
 def _keys_and_status(path):
-    """Records of a raw file reduced to KEY_FIELDS while parsing: verdicts and responses never reach the caller."""
-    keep = lambda pairs: {k: v for k, v in pairs if k in KEY_FIELDS}
+    """Records of a raw file reduced to KEY_FIELDS without parsing verdicts or responses (review-3 #4). The runner
+    writes every key field and status before parsed/response, so each line is cut right after the status value and
+    only that head is read, field by field; a line whose head would include parsed or response is refused."""
+    import re
+    field = re.compile(r'"(model|case_id|prompt_hash|settings_hash|status)": "((?:[^"\\]|\\.)*)"|"(replicate)": (\d+)')
+    out = []
     with open(path) as fh:
-        return [json.loads(l, object_pairs_hook=keep) for l in fh if l.strip()]
+        for l in fh:
+            if not l.strip():
+                continue
+            i = l.find('"status": "')
+            j = l.find('"', i + len('"status": "'))
+            assert i >= 0 and j > i, "no status field"
+            head = l[:j + 1]
+            assert '"parsed"' not in head and '"response"' not in head, "status after parsed/response"
+            rec = {}
+            for m in field.finditer(head):
+                k, v = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), int(m.group(4)))
+                rec.setdefault(k, v)
+            out.append(rec)
+    return out
 
 
 def test_key_reader_drops_verdicts_and_responses(tmp_path):
-    """review-2 #10: the reader used on the committed raw files returns keys and status only."""
+    """review-2 #10, review-3 #4: the reader returns keys and status only and never parses past the status value:
+    a line whose verdict/response part is not even valid JSON is read without error."""
+    rec = {"model": "m", "case_id": "c", "replicate": 2, "prompt_hash": "p", "settings_hash": "s", "status": "ok",
+           "parsed": "fail", "response": 'quoted "status": "error" inside', "usage": {"parsed": 1}}
     f = tmp_path / "raw.jsonl"
-    f.write_text(json.dumps({"model": "m", "case_id": "c", "prompt_hash": "p", "settings_hash": "s", "status": "ok",
-                             "parsed": "fail", "response": "VERDICT: FAIL", "usage": {"parsed": 1}}) + "\n")
-    (r,) = _keys_and_status(str(f))
-    assert r == {"model": "m", "case_id": "c", "prompt_hash": "p", "settings_hash": "s", "status": "ok"}
+    f.write_text(json.dumps(rec) + "\n" + json.dumps(rec)[:-40] + "\n")   # second line truncated after status
+    r1, r2 = _keys_and_status(str(f))
+    assert r1 == r2 == {"model": "m", "case_id": "c", "replicate": 2, "prompt_hash": "p", "settings_hash": "s", "status": "ok"}
 
 
+@pytest.mark.skipif(not REAL_DATA, reason="reads the committed raw files (keys and status only); set REAL_DATA_TESTS=1")
 def test_real_raw_files_retried_cases_resolve_to_their_ok_record():
     """On the committed raw files, keys and status only (no verdicts, no responses, no labels): every
     (model, case, replicate) with an error record and a later ok record has exactly one ok record, so the
-    loader's duplicate check cannot fire on it."""
+    loader's duplicate check cannot fire on it. Opt-in: runs only with REAL_DATA_TESTS=1 (review-3 #4)."""
     import collections
     for f, rep in (("raw.jsonl", 1), ("raw_rep2.jsonl", 2)):
         recs = _keys_and_status(os.path.join(ROOT, "results", f))
@@ -764,6 +785,13 @@ def test_real_raw_files_retried_cases_resolve_to_their_ok_record():
         retried = {(r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] != "ok"}
         assert all(ok[k] <= 1 for k in ok), f
         assert sum(ok[k] == 1 for k in retried) >= 1, f
+
+
+def test_real_raw_files_test_is_opt_in():
+    """review-3 #4: a plain pytest run does not open the real raw files."""
+    marks = [m for m in getattr(test_real_raw_files_retried_cases_resolve_to_their_ok_record, "pytestmark", [])
+             if m.name == "skipif"]
+    assert marks and "REAL_DATA_TESTS" in marks[0].kwargs["reason"] and marks[0].args[0] is (not REAL_DATA)
 
 
 # ---------------------------------------------------------------- review-2 #12 (minor)
