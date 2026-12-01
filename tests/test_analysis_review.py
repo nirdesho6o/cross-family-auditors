@@ -153,11 +153,28 @@ def test_exclude_invalid_alongside_every_p1():
     assert len(excl) * 2 == len(blocks), blocks
 
 
+def _sections(text):
+    """{'## heading': [lines]} for each '## ' section of a report."""
+    out, cur = {}, None
+    for l in text.splitlines():
+        if l.startswith("## "):
+            cur = l; out[cur] = []
+        elif cur:
+            out[cur].append(l)
+    return out
+
+
 def test_all_cases_labelled_exploratory():
+    """#6, review-2 #4: P1 on all scorable cases sits in section 5 (exploratory), under an 'Exploratory —' title,
+    and in no pre-registered section."""
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
-    line = next(l for l in text.splitlines() if "all scorable cases" in l)
-    assert "xploratory" in line
+    RP.CI_NOTES.clear()
+    where = {h: [l for l in ls if "all scorable cases" in l] for h, ls in _sections(text).items()}
+    found = {h: ls for h, ls in where.items() if ls}
+    assert list(found) == ["## 5. Exploratory (not pre-registered predictions)"], list(found)
+    assert len(found[list(found)[0]]) == 2                                    # invalid = error and excluded
+    assert all(l.startswith("**Exploratory — P1 on all scorable cases") for ls in found.values() for l in ls)
 
 
 def test_p1_and_p3_use_cases_every_model_answered():
