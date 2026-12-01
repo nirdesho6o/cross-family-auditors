@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPROVAL = os.path.join(ROOT, "analysis", "APPROVED_REAL_RUN")
 RESULTS = os.path.join(ROOT, "results")
 RAW_MANIFEST = os.path.join(ROOT, "results", "raw_manifest.json")   # committed after the last model call
+FROZEN_TAG = "data-frozen-v1"   # annotated tag on the commit that added the manifest (a486a68)
 ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
 ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
@@ -99,17 +100,48 @@ def raw_hashes(results_dir=None):
             for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl")))}
 
 
+def manifest_at_tag(tag=FROZEN_TAG):
+    """Bytes of results/raw_manifest.json as committed at the data-frozen tag."""
+    import subprocess
+    r = subprocess.run(["git", "-C", ROOT, "show", f"{tag}:results/raw_manifest.json"], capture_output=True)
+    if r.returncode != 0:
+        raise PermissionError(f"cannot read results/raw_manifest.json at tag {tag}: {r.stderr.decode().strip()}")
+    return r.stdout
+
+
 def check_raw_manifest(results_dir=None, manifest=None):
-    """Refuse to analyse unless every results/raw*.jsonl matches the committed manifest, and the manifest lists
-    exactly the raw files present (none added, none missing)."""
+    """Refuse to analyse unless the manifest is byte-identical to its blob at the data-frozen tag (review-2 #2),
+    every results/raw*.jsonl matches it, and it lists exactly the raw files present (none added, none missing).
+    Returns the manifest's {file name: sha256}."""
     manifest = manifest or RAW_MANIFEST
     if not os.path.exists(manifest):
         raise PermissionError(f"no raw-results manifest ({os.path.basename(manifest)}): commit it after the last model call")
-    want = json.load(open(manifest))["sha256"]
+    with open(manifest, "rb") as fh:
+        blob = fh.read()
+    if blob != manifest_at_tag():
+        raise PermissionError(f"{os.path.basename(manifest)} differs from its blob at tag {FROZEN_TAG}")
+    want = json.loads(blob)["sha256"]
     got = raw_hashes(results_dir)
     bad = sorted(set(want) ^ set(got)) + sorted(k for k in set(want) & set(got) if want[k] != got[k])
     if bad:
         raise PermissionError(f"raw results differ from the manifest: {bad}")
+    return want
+
+
+def read_raw_verified(path, want, results_dir=None):
+    """Records of one raw file, refusing any path the manifest does not list (it must be results/<listed name>).
+    The bytes are hashed and parsed from a single open, so the file read is the file checked (review-2 #2)."""
+    import hashlib
+    d = results_dir or RESULTS
+    rp = os.path.realpath(path)
+    name = os.path.basename(rp)
+    if name not in want or rp != os.path.realpath(os.path.join(d, name)):
+        raise PermissionError(f"raw path not listed in the manifest: {path}")
+    with open(rp, "rb") as fh:
+        b = fh.read()
+    if hashlib.sha256(b).hexdigest() != want[name]:
+        raise PermissionError(f"raw results differ from the manifest: {name} (as read)")
+    return [json.loads(l) for l in b.decode().splitlines() if l.strip()]
 
 
 def check_answerability_hash(path=None, meta=None):
@@ -126,11 +158,11 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     """Real dataset. Refused unless the approval file exists (see module docstring)."""
     if not os.path.exists(APPROVAL):
         raise PermissionError("real data not approved: create analysis/APPROVED_REAL_RUN after the analysis review")
-    check_raw_manifest()
+    want = check_raw_manifest()
     import sys
     sys.path.insert(0, ROOT)
     from auditors.prompt import prompt_hash, render
-    from auditors.run import RAW, load_config, select_cases, settings_hash
+    from auditors.run import load_config, select_cases, settings_hash
     cfg = load_config()
     if max_tokens:
         cfg = {n: {**m, "max_tokens": max_tokens} for n, m in cfg.items()}
@@ -148,10 +180,11 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
         raise ValueError("cases with no answerability label (refusing to treat them as not answerable): "
                          + "; ".join(f"{b}: {len(v)}" for b, v in sorted(unlabelled.items())))
     ids = [c["case_id"] for c in cases]
-    recs = [json.loads(l) for l in open(raw or RAW) if l.strip()]
+    raw = raw or os.path.join(RESULTS, "raw.jsonl")
+    recs = read_raw_verified(raw, want)
     v = verdicts_from_records(recs, models, ids, {c["case_id"]: prompt_hash(render(c)) for c in cases},
                               {m: settings_hash(cfg[m]) for m in models}, replicate)
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
-                   v, {"source": "real", "raw": raw or RAW, "replicate": replicate},
+                   v, {"source": "real", "raw": raw, "replicate": replicate},
                    np.array([c["stratum"] for c in cases]))

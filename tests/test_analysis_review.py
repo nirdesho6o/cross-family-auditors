@@ -67,14 +67,16 @@ def test_p2_primary_has_no_ties():
 
 @pytest.fixture
 def empty_real(monkeypatch, tmp_path):
+    """A temp results dir holding one empty raw.jsonl, a manifest listing it, and that manifest standing in for
+    its blob at the data-frozen tag. load_real reads results/raw.jsonl from it by default."""
     ok = tmp_path / "APPROVED"; ok.write_text("")
-    raw = tmp_path / "empty.jsonl"; raw.write_text("")
     monkeypatch.setattr(D, "APPROVAL", str(ok))
-    # results manifest: an empty results dir with a matching (empty) manifest
     res = tmp_path / "results"; res.mkdir()
-    man = tmp_path / "raw_manifest.json"; man.write_text(json.dumps({"sha256": {}}))
+    (res / "raw.jsonl").write_text("")
+    man = tmp_path / "raw_manifest.json"; man.write_text(json.dumps({"sha256": D.raw_hashes(str(res))}))
     monkeypatch.setattr(D, "RESULTS", str(res)); monkeypatch.setattr(D, "RAW_MANIFEST", str(man))
-    return lambda b: D.load_real(b, raw=str(raw))
+    monkeypatch.setattr(D, "manifest_at_tag", lambda tag=D.FROZEN_TAG: man.read_bytes())
+    return lambda b, **k: D.load_real(b, **k)
 
 
 def test_answerable_join_uses_final_label_yes(empty_real):
@@ -429,19 +431,58 @@ def test_per_model_table_exploratory_with_cis_strata_and_pooled():
 # ---------------------------------------------------------------- raw-results manifest (user item 4, 2026-11-27)
 
 def test_real_data_refused_without_or_against_manifest(tmp_path, monkeypatch, empty_real):
-    res = tmp_path / "results"
-    (res / "raw.jsonl").write_text('{"a": 1}\n')
+    res = tmp_path / "results"; man = tmp_path / "raw_manifest.json"
+    empty_real(("bfcl",))                                          # matches: allowed
+    (res / "raw_extra.jsonl").write_text('{"a": 1}\n')
     with pytest.raises(PermissionError, match="differ"):          # file present but not in the manifest
         empty_real(("bfcl",))
-    man = tmp_path / "raw_manifest.json"
-    man.write_text(json.dumps({"sha256": D.raw_hashes(str(res))}))
-    empty_real(("bfcl",))                                          # matches: allowed
+    (res / "raw_extra.jsonl").unlink()
     (res / "raw.jsonl").write_text('{"a": 2}\n')
     with pytest.raises(PermissionError, match="differ"):          # changed after the manifest
         empty_real(("bfcl",))
+    (res / "raw.jsonl").write_text("")
     man.unlink()
     with pytest.raises(PermissionError, match="no raw-results manifest"):
         empty_real(("bfcl",))
+
+
+def test_manifest_refuses_unlisted_raw_paths(tmp_path, empty_real):
+    """review-2 #2: load_real hashes the file it reads; a path the manifest does not list is refused, wherever it is."""
+    res = tmp_path / "results"
+    outside = tmp_path / "elsewhere.jsonl"; outside.write_text("")           # same (empty) bytes as the listed file
+    with pytest.raises(PermissionError, match="not listed"):
+        empty_real(("bfcl",), raw=str(outside))
+    other = res / "other.jsonl"; other.write_text("")                       # in results/, not named raw*.jsonl
+    with pytest.raises(PermissionError, match="not listed"):
+        empty_real(("bfcl",), raw=str(other))
+    empty_real(("bfcl",), raw=str(res / "raw.jsonl"))                       # the listed file itself loads
+
+
+def test_manifest_file_read_is_the_file_hashed(tmp_path, monkeypatch, empty_real):
+    """review-2 #2: the raw file is hashed and parsed from one open. If the file changes after the directory-wide
+    check (simulated by that check passing on stale hashes), the bytes actually read are refused."""
+    res = tmp_path / "results"
+    stale = D.raw_hashes(str(res))
+    (res / "raw.jsonl").write_text('{"swapped": true}\n')
+    monkeypatch.setattr(D, "raw_hashes", lambda results_dir=None: stale)
+    with pytest.raises(PermissionError, match="as read"):
+        empty_real(("bfcl",))
+
+
+def test_manifest_must_equal_its_blob_at_the_frozen_tag(tmp_path, monkeypatch, empty_real):
+    """review-2 #2: a manifest rewritten after the data-frozen tag (e.g. deleted and regenerated) is refused."""
+    monkeypatch.setattr(D, "manifest_at_tag", lambda tag=D.FROZEN_TAG: b'{"sha256": {}}')
+    with pytest.raises(PermissionError, match="differs from its blob at tag data-frozen-v1"):
+        empty_real(("bfcl",))
+
+
+def test_committed_manifest_equals_blob_at_data_frozen_v1():
+    """review-2 #2: the committed results/raw_manifest.json is byte-identical to its blob at data-frozen-v1 (a486a68).
+    Reads the manifest only, no raw file."""
+    import subprocess
+    assert subprocess.run(["git", "-C", ROOT, "rev-parse", "data-frozen-v1^{commit}"], capture_output=True,
+                          text=True).stdout.startswith("a486a68")
+    assert D.manifest_at_tag() == open(D.RAW_MANIFEST, "rb").read()
 
 
 def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch):
