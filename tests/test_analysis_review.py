@@ -370,7 +370,8 @@ def test_answerability_hash_checked_against_meta(tmp_path, monkeypatch, empty_re
 
 def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
     """#8: DESIGN 7.4 - DeepSWE PASS class is not analysed. Every PASS-class computation in the report
-    (PASS-class P1, gemini/gemma PASS row) must see BFCL PASS cases only."""
+    (PASS-class P1, gemini/gemma PASS row, and, review-2 #5, the per-model table and pooled phi/kappa) must see
+    BFCL PASS cases only."""
     r1, r2, capped = _bfcl_inputs()
     for d in (r1, r2):
         d.benchmark[::2] = "deepswe"
@@ -387,11 +388,27 @@ def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
             seen.append(set(ds.subset(ds.labels == "pass").benchmark))
         return real_p1(ds, *x, cls=cls, **k)
 
+    # review-2 #5: the per-model table and pooled phi/kappa use both classes, so every call must see BFCL PASS only
+    both_cls = {"per_model": [], "pooled_pair": []}
+    real_pm, real_pp = P.per_model, P.pooled_pair
+
+    def pm_spy(ds, *x, **k):
+        both_cls["per_model"].append(set(ds.subset(ds.labels == "pass").benchmark))
+        return real_pm(ds, *x, **k)
+
+    def pp_spy(ds, *x, **k):
+        both_cls["pooled_pair"].append(set(ds.subset(ds.labels == "pass").benchmark))
+        return real_pp(ds, *x, **k)
+
     monkeypatch.setattr(P, "pair_result", pair_spy)
     monkeypatch.setattr(P, "p1", p1_spy)
+    monkeypatch.setattr(P, "per_model", pm_spy)
+    monkeypatch.setattr(P, "pooled_pair", pp_spy)
     RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
     RP.CI_NOTES.clear()
     assert seen and all(s <= {"bfcl"} for s in seen), seen
+    for fn, calls in both_cls.items():
+        assert calls and all(s <= {"bfcl"} for s in calls), (fn, calls)
     assert int(((r1.labels == "pass") & (r1.benchmark == "deepswe")).sum()) > 0   # there was something to drop
 
 
