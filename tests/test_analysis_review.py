@@ -1,5 +1,7 @@
-"""Review tests for analysis/ (2026-11-27). No real responses are read: load_real is only called
-with an empty raw file. Tests marked xfail(strict=True) document a defect found in review; they
+"""Review tests for analysis/ (2026-11-27). No real responses or verdicts are read: load_real is only
+called on an empty temp raw file, and the one test that opens the committed raw files keeps only each
+record's keys and status (_keys_and_status discards every other field, including parsed and response,
+while parsing; review-2 #10). Tests marked xfail(strict=True) document a defect found in review; they
 start passing (and so fail as XPASS) once it is fixed, at which point remove the marker."""
 import itertools
 import json
@@ -654,12 +656,33 @@ def test_error_then_ok_record_uses_ok_and_is_not_a_duplicate():
         D.verdicts_from_records([recs[2], recs[2]], ["m"], ["c1"], {"c1": "p1"}, {"m": "s1"}, replicate=2)
 
 
+KEY_FIELDS = ("model", "case_id", "prompt_hash", "settings_hash", "replicate", "status")
+
+
+def _keys_and_status(path):
+    """Records of a raw file reduced to KEY_FIELDS while parsing: verdicts and responses never reach the caller."""
+    keep = lambda pairs: {k: v for k, v in pairs if k in KEY_FIELDS}
+    with open(path) as fh:
+        return [json.loads(l, object_pairs_hook=keep) for l in fh if l.strip()]
+
+
+def test_key_reader_drops_verdicts_and_responses(tmp_path):
+    """review-2 #10: the reader used on the committed raw files returns keys and status only."""
+    f = tmp_path / "raw.jsonl"
+    f.write_text(json.dumps({"model": "m", "case_id": "c", "prompt_hash": "p", "settings_hash": "s", "status": "ok",
+                             "parsed": "fail", "response": "VERDICT: FAIL", "usage": {"parsed": 1}}) + "\n")
+    (r,) = _keys_and_status(str(f))
+    assert r == {"model": "m", "case_id": "c", "prompt_hash": "p", "settings_hash": "s", "status": "ok"}
+
+
 def test_real_raw_files_retried_cases_resolve_to_their_ok_record():
-    """On the committed raw files (no labels read): every (model, case, replicate) with an error record and a
-    later ok record has exactly one ok record, so the loader's duplicate check cannot fire on it."""
+    """On the committed raw files, keys and status only (no verdicts, no responses, no labels): every
+    (model, case, replicate) with an error record and a later ok record has exactly one ok record, so the
+    loader's duplicate check cannot fire on it."""
     import collections
     for f, rep in (("raw.jsonl", 1), ("raw_rep2.jsonl", 2)):
-        recs = [json.loads(l) for l in open(os.path.join(ROOT, "results", f)) if l.strip()]
+        recs = _keys_and_status(os.path.join(ROOT, "results", f))
+        assert all(set(r) <= set(KEY_FIELDS) for r in recs)
         ok = collections.Counter((r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] == "ok")
         retried = {(r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] != "ok"}
         assert all(ok[k] <= 1 for k in ok), f
