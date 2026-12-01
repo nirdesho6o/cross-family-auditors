@@ -121,6 +121,7 @@ def p1(ds, same_pairs, majority, th, invalid="error", cls="fail", pilot=False):
             res["cross_undefined_share"] = {f"{a} / {b}": n / th["n_boot"] for (a, b), n in tally.items()}
             res["ci_cases"] = core.boot_ci(make_stat(kept), len(allidx), d.findings, th["n_boot"], th["seed"], "cases", th.get("ci_method", "percentile"))
         res["ci_findings_inclusive"] = core.boot_ci(make_stat(cross), len(allidx), d.findings, th["n_boot"], th["seed"], "findings", th.get("ci_method", "percentile"))
+    res["refute_point_threshold"] = th["p1_refute_point_threshold"]
     res["decision"], res["decision_reason"] = p1_decision(res, th, pilot)
     return res
 

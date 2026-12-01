@@ -101,8 +101,19 @@ def completion_section(datasets):
 
 # ---------------------------------------------------------------- shared formatting
 
+def changes_s7(r):
+    """True only where the s11 refute rule decides differently from s7 (review-2 #11): s11 refutes on a point
+    estimate below the threshold whatever the CI; s7 refutes on <= 0, or on a CI including 0 with the estimate
+    below the threshold. They differ only when the CI excludes 0 and 0 < estimate < threshold."""
+    t, d, c = r.get("refute_point_threshold"), r.get("difference"), r.get("ci_findings")
+    if r.get("decision") != "refuted" or t is None or not c or d is None or not math.isfinite(d):
+        return False
+    lo, hi = c["lo"], c["hi"]
+    return 0 < d < t and math.isfinite(lo) and math.isfinite(hi) and not (lo <= 0 <= hi)
+
+
 def p1_lines(r, title):
-    flag = " (§11 rule; changes §7, see the note at the top)" if r["decision"] == "refuted" else ""
+    flag = " (§11 rule; changes §7, see the note at the top)" if changes_s7(r) else ""
     out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}){flag}.", "",
            f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models in the comparison answered "
            f"({r['n_dropped_unanswered']} dropped as unanswered by at least one), {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "

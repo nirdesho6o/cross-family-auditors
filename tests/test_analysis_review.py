@@ -254,8 +254,18 @@ def test_refute_rule_change_flagged_in_report():
     r = {"pair": None, "decision": "refuted", "decision_reason": "point estimate < 0.05", "class": "fail",
          "n_cases": 1, "models_in_comparison": [], "n_dropped_unanswered": 0, "n_findings": 1, "difference": 0.01,
          "mean_same": 0, "mean_cross": 0, "n_cross_defined": 1, "n_cross": 1, "median_cross": 0,
-         "difference_inclusive": 0, "cross_failing_saturation": [], "same_pairs": [], "cross_pairs": []}
-    assert "changes §7" in RP.p1_lines(r, "t")[0]
+         "difference_inclusive": 0, "cross_failing_saturation": [], "same_pairs": [], "cross_pairs": [],
+         "refute_point_threshold": 0.05, "ci_findings": {"lo": 0.004, "hi": 0.02, "share_undefined": 0}}
+    flagged = lambda **k: "changes §7" in RP.p1_lines({**r, **k}, "t")[0]
+    assert flagged()                                                          # CI excludes 0, 0 < 0.01 < 0.05
+    # review-2 #11: no flag where s7 refutes too
+    assert not flagged(difference=-0.02, decision_reason="point estimate <= 0")                 # <= 0
+    assert not flagged(difference=0.0, decision_reason="point estimate <= 0")
+    assert not flagged(ci_findings={"lo": -0.03, "hi": 0.05, "share_undefined": 0})            # CI includes 0
+    assert not flagged(ci_findings={"lo": 0.0, "hi": 0.05, "share_undefined": 0})              # 0 on the bound
+    assert not flagged(decision="inconclusive")
+    ds = S.make(n_findings=10, seed=3)
+    assert P.p1(ds, S.SAME_PAIRS, S.MAJORITY, {**TH, "n_boot": 0})["refute_point_threshold"] == 0.05
 
 
 def test_independence_prediction_uses_observed_voting_rule():
