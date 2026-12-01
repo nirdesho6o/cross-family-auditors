@@ -697,3 +697,42 @@ def test_real_raw_files_retried_cases_resolve_to_their_ok_record():
         retried = {(r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"]) for r in recs if r["status"] != "ok"}
         assert all(ok[k] <= 1 for k in ok), f
         assert sum(ok[k] == 1 for k in retried) >= 1, f
+
+
+# ---------------------------------------------------------------- review-2 #12 (minor)
+
+def test_report_docstring_lists_all_cases_p1_as_exploratory():
+    sec3 = next(l for l in RP.__doc__.splitlines() if l.strip().startswith("3."))
+    sec5 = RP.__doc__.split("  5. ")[1]
+    assert "all cases" not in sec3 and "all scorable cases" in sec5
+
+
+def test_p2_has_a_single_docstring():
+    import ast
+    tree = ast.parse(open(os.path.join(ROOT, "analysis", "prereg.py")).read())
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "p2")
+    strs = [n for n in fn.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)]
+    assert len(strs) == 1 and P.p2.__doc__.startswith("P2: majority vote") and "invalid='exclude'" in P.p2.__doc__
+
+
+def test_p2_and_pooled_headings_state_the_pass_side(monkeypatch, tmp_path):
+    r1, r2, capped = _confirmatory_inputs()
+    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
+    RP.CI_NOTES.clear()
+    sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
+    p2_4 = [l for l in sec4.splitlines() if l.startswith("**P2")]
+    assert len(p2_4) == 2 and all("both classes; PASS side BFCL only;" in l for l in p2_4)
+    incl = [l for l in sec5.splitlines() if "P2 with DeepSWE PASS cases included" in l]
+    assert len(incl) == 2 and all("PASS side BFCL + DeepSWE" in l for l in incl)
+    assert "**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error; PASS cases BFCL only**" in sec5
+
+
+def test_coverage_caveat_restores_larger_size_rows(tmp_path, monkeypatch):
+    rows = _cov_rows() + [{"label": "150_findings", "method": "percentile", "n_findings": 139, "fail_cases": 279,
+                           "planted_phi": 0.0, "reps": 200, "error_rate_assumed": 0.3, "coverage": 0.96,
+                           "mean_ci_width": 0.24, "cluster_sizes": None}]
+    f = tmp_path / "cov.json"; f.write_text(json.dumps(rows))
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    c = RP.coverage_caveat()
+    assert "40-finding design (36 findings, ~76 cases in the FAIL class), percentile (planted phi 0.5): 91.5%" in c
+    assert "150-finding design (139 findings, ~279 cases in the FAIL class), percentile (planted phi 0.0): 96.0%" in c

@@ -160,8 +160,8 @@ def p1_decision(r, th, pilot=False):
 
 
 def p2(ds, majority, th, invalid="error"):
-    """invalid='error' (primary): invalid = wrong vote. invalid='exclude': majority over valid votes, ties dropped."""
-    """P2: majority vote vs best single model vs independence-predicted majority (balanced accuracy)."""
+    """P2: majority vote vs best single model vs independence-predicted majority (balanced accuracy).
+    invalid='error' (primary): invalid = wrong vote. invalid='exclude': majority over valid votes, ties dropped."""
     have = np.all([np.array([x is not None for x in ds.verdicts[m]]) for m in majority], axis=0)
     d = ds.subset(have)
     C = np.array([1 - d.errors(m, invalid) for m in majority])  # 1 correct, 0 wrong, nan excluded

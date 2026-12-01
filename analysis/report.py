@@ -2,9 +2,10 @@
   1. Completion stats, all models, both passes (no labels used).
   2. P1 primary exactly as pre-registered (FAIL class, answerable, invalid = error, findings-level CI,
      saturation rule) with its decision.
-  3. Pre-registered secondaries: exclude-invalid; all cases vs answerable.
+  3. Pre-registered secondary: exclude-invalid.
   4. P2, P3.
-  5. Exploratory (labelled): excluding deepseek-v4-flash; per-pair table; 32k re-run; test-retest
+  5. Exploratory (labelled): P1 on all scorable cases (PREREG §7 lists all-vs-answerable as exploratory);
+     excluding deepseek-v4-flash; per-model and pooled tables; per-pair table; 32k re-run; test-retest
      ceilings; gemini/gemma pair; with/without always-on models.
 No accuracy is computed or written before section 2.
 
@@ -147,11 +148,11 @@ def _errs(e):
     return "; ".join(f"{m} {v['fail']}/{v['pass']} (invalid {v['invalid']})" for m, v in e.items())
 
 
-def p2_lines(p2, title, th, pilot):
+def p2_lines(p2, title, th, pilot, pass_scope="PASS side BFCL only"):
     verdict = ("no verdict (descriptive pilot)" if pilot else
                f"prediction (a−b ≤ {th['p2_max_fraction_of_independent_gain']} × (c−b)) holds: {p2['prediction_holds']}; "
                f"decision: {p2['decision']}")
-    return [f"**{title}** (answerable, both classes; {p2['n_cases']} cases, {p2['n_findings']} findings, "
+    return [f"**{title}** (answerable, both classes; {pass_scope}; {p2['n_cases']} cases, {p2['n_findings']} findings, "
             f"{p2['n_dropped_missing']} dropped for missing responses, {p2['n_majority_ties_dropped']} ties dropped): "
             f"majority BA (a) = {f(p2['majority_ba'])}; best single (b) = {f(p2['best_single_ba'])} ({p2['best_single_model']}); "
             f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
@@ -224,7 +225,21 @@ def coverage_caveat(method="percentile", threshold=0.92):
             f"{r0['error_rate_assumed']} assumed; {r0['reps']} synthetic datasets per row, analysis/coverage_study.py): "
             + "; ".join(parts) + f". The CIs in this report use the {'BCa' if method == 'bca' else 'percentile'} method. "
             f"Below the PREREG §11 threshold of {threshold:.0%}: {', '.join(below) or 'none'}. At or above it: "
-            f"{', '.join(above) or 'none'}. Coverage was simulated only for phi, so other intervals carry no coverage figure.")
+            f"{', '.join(above) or 'none'}. Coverage was simulated only for phi, so other intervals carry no coverage figure."
+            + larger_sizes_coverage())
+
+
+def larger_sizes_coverage():
+    """The 40- and 150-finding rows of the coverage study (equal clusters of 3 cases, 60% FAIL), shown for comparison
+    with BFCL's size (restored, review-2 #12)."""
+    rows = [r for r in _coverage_file_rows() if r.get("label") in ("40_findings", "150_findings")]
+    if not rows:
+        return ""
+    rows.sort(key=lambda r: (r["label"] != "40_findings", r.get("method", "percentile") != "percentile", -r["planted_phi"]))
+    parts = [f"{r['label'].split('_')[0]}-finding design ({r['n_findings']} findings, ~{r['fail_cases']} cases in the FAIL class), "
+             f"{'BCa' if r.get('method') == 'bca' else 'percentile'} (planted phi {r['planted_phi']}): {r['coverage']:.1%}"
+             for r in rows]
+    return " For comparison, at larger synthetic sizes: " + "; ".join(parts) + "."
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
@@ -316,10 +331,11 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += p1_both(ans, no_ds, th, "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)", pilot)
     for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
         L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), "Exploratory — P2 with DeepSWE PASS cases included "
-                      f"(PREREG §11 2026-11-27: the P2 above uses BFCL PASS cases only), {how}", th, pilot)
+                      f"(PREREG §11 2026-11-27: the P2 above uses BFCL PASS cases only), {how}", th, pilot,
+                      pass_scope="PASS side BFCL + DeepSWE")
 
     L += per_model_lines(P.per_model(pass_class_population(ans), models, th))
-    L += ["**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error**", "",
+    L += ["**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error; PASS cases BFCL only**", "",
           "| pair | type | n | errors a/b | phi | kappa | findings CI |", "|---|---|---|---|---|---|---|"]
     pp = pass_class_population(ans)
     for a, b in itertools.combinations(models, 2):
