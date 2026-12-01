@@ -226,9 +226,30 @@ def is_pilot(ds):
     return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark[np.asarray(ds.answerable, bool)])
 
 
+CONFIRMATORY_COVERAGE_LABEL = "bfcl_deepswe_real"
+
+
+def confirmatory_gate(th):
+    """PREREG section 11 (2026-11-26): before the BFCL+DeepSWE analysis, coverage is re-simulated at its actual size
+    and BCa is used if percentile coverage is below th['bca_if_percentile_coverage_below']. That rule is not
+    implemented yet (review-2 #6): a confirmatory build is refused until the coverage study has rows at the
+    BFCL+DeepSWE size and the thresholds record that the rule was applied ('bca_rule_applied')."""
+    rows = ([r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == CONFIRMATORY_COVERAGE_LABEL]
+            if os.path.exists(COVERAGE_FILE) else [])
+    if not rows:
+        raise PermissionError("confirmatory build refused: coverage at the real BFCL+DeepSWE size has not been simulated "
+                              f"(no '{CONFIRMATORY_COVERAGE_LABEL}' rows in {os.path.basename(COVERAGE_FILE)})")
+    if not th.get("bca_rule_applied"):
+        raise PermissionError("confirmatory build refused: the PREREG section 11 BCa rule has not been applied "
+                              "(thresholds have no 'bca_rule_applied' record)")
+
+
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
-    """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot."""
+    """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot. A confirmatory
+    build passes confirmatory_gate first."""
     pilot = pilot or is_pilot(run1)
+    if not pilot:
+        confirmatory_gate(th)
     CI_NOTES.clear()
     if pilot:
         CI_NOTES.update(pilot_ci_notes(th.get("ci_method", "percentile")))

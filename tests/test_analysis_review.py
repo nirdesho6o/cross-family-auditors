@@ -137,6 +137,44 @@ def _bfcl_inputs():
     return r1, r2, capped
 
 
+def _allow_confirmatory(monkeypatch, tmp_path, th):
+    """Stand-in for the not-yet-implemented section 11 step: a coverage file with BFCL+DeepSWE-size rows and
+    thresholds recording that the BCa rule was applied."""
+    f = tmp_path / "cov_confirmatory.json"
+    f.write_text(json.dumps([{"label": RP.CONFIRMATORY_COVERAGE_LABEL, "method": "percentile", "planted_phi": 0.0,
+                              "coverage": 0.93, "reps": 200}]))
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    return {**th, "bca_rule_applied": {"percentile_coverage": 0.93, "ci_method": "percentile"}}
+
+
+def _confirmatory_inputs():
+    r1, r2, capped = _bfcl_inputs()
+    for d in (r1, r2):
+        d.benchmark[::2] = "deepswe"
+    assert not RP.is_pilot(r1)
+    return r1, r2, capped
+
+
+def test_confirmatory_build_refused_until_coverage_and_bca_rule(tmp_path, monkeypatch):
+    """review-2 #6: BFCL+DeepSWE data is refused unless coverage at that size was simulated and the s11 BCa rule
+    applied; BFCL-only (pilot) data is not gated."""
+    r1, r2, capped = _confirmatory_inputs()
+    th = {**TH, "n_boot": 0}
+    f = tmp_path / "cov.json"; monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    f.write_text(json.dumps(_cov_rows()))                                  # BFCL-size rows only
+    with pytest.raises(PermissionError, match="coverage at the real BFCL\+DeepSWE size"):
+        RP.build(r1, r2, {**th, "bca_rule_applied": True}, capped, pilot=False)
+    f.write_text(json.dumps(_cov_rows() + [{"label": RP.CONFIRMATORY_COVERAGE_LABEL, "method": "percentile",
+                                            "planted_phi": 0.0, "coverage": 0.9, "reps": 200}]))
+    with pytest.raises(PermissionError, match="BCa rule has not been applied"):
+        RP.build(r1, r2, th, capped, pilot=False)
+    assert "decision: **" in RP.build(r1, r2, {**th, "bca_rule_applied": True}, capped, pilot=False)
+    RP.CI_NOTES.clear()
+    p1_, p2_, c_ = _bfcl_inputs()
+    RP.build(p1_, p2_, th, c_)                                             # pilot: not gated
+    RP.CI_NOTES.clear()
+
+
 def test_bfcl_only_data_never_gets_verdicts():
     r1, r2, capped = _bfcl_inputs()
     text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped, pilot=False)
@@ -368,7 +406,7 @@ def test_answerability_hash_checked_against_meta(tmp_path, monkeypatch, empty_re
 
 # ---------------------------------------------------------------- review #8
 
-def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
+def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch, tmp_path):
     """#8: DESIGN 7.4 - DeepSWE PASS class is not analysed. Every PASS-class computation in the report
     (PASS-class P1, gemini/gemma PASS row, and, review-2 #5, the per-model table and pooled phi/kappa) must see
     BFCL PASS cases only."""
@@ -404,7 +442,7 @@ def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch):
     monkeypatch.setattr(P, "p1", p1_spy)
     monkeypatch.setattr(P, "per_model", pm_spy)
     monkeypatch.setattr(P, "pooled_pair", pp_spy)
-    RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
     RP.CI_NOTES.clear()
     assert seen and all(s <= {"bfcl"} for s in seen), seen
     for fn, calls in both_cls.items():
@@ -547,7 +585,7 @@ def test_committed_manifest_equals_blob_at_data_frozen_v1():
     assert D.manifest_at_tag() == open(D.RAW_MANIFEST, "rb").read()
 
 
-def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch):
+def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch, tmp_path):
     """PREREG s11 2026-11-27: P2 (primary and without always-on) sees BFCL PASS cases only; the version with
     DeepSWE PASS cases appears only in section 5 (exploratory)."""
     r1, r2, capped = _bfcl_inputs()
@@ -557,7 +595,7 @@ def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch):
     real_p2 = P.p2
     monkeypatch.setattr(P, "p2", lambda ds, maj, th, invalid="error": calls.append(
         set(ds.subset(ds.labels == "pass").benchmark)) or real_p2(ds, maj, th, invalid))
-    text = RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
     RP.CI_NOTES.clear()
     assert sum(c <= {"bfcl"} for c in calls) == 4                 # primary + secondary, with and without always-on
     assert sum("deepswe" in c for c in calls) == 2                # the inclusive exploratory version, both treatments
