@@ -236,17 +236,37 @@ def test_independence_prediction_unchanged_when_everyone_votes():
     assert core.independent_majority_ba(C, labels) == pytest.approx(exp)
 
 
+FROZEN_SIZES = [1, 1, 1, 1, 1, 1, 1, 2, 3, 3, 4]   # BFCL answerable FAIL cases per finding (frozen labels)
+
+
+def _cov_rows(cov0=0.81, sizes=FROZEN_SIZES, bca0=None):
+    base = {"label": "bfcl_real", "n_findings": 11, "fail_cases": 19, "reps": 200, "error_rate_assumed": 0.3,
+            "cluster_sizes": sizes}
+    rows = [{**base, "method": "percentile", "planted_phi": 0.5, "coverage": 0.9, "mean_ci_width": 0.78},
+            {**base, "method": "percentile", "planted_phi": 0.0, "coverage": cov0, "mean_ci_width": 0.79}]
+    if bca0 is not None:
+        rows += [{**base, "method": "bca", "planted_phi": 0.5, "coverage": 0.975, "mean_ci_width": 0.9},
+                 {**base, "method": "bca", "planted_phi": 0.0, "coverage": bca0, "mean_ci_width": 0.85}]
+    return rows + [{"label": "40_findings", "method": "percentile", "n_findings": 36, "fail_cases": 76, "planted_phi": 0.5,
+                    "reps": 200, "error_rate_assumed": 0.3, "coverage": 0.915, "mean_ci_width": 0.43, "cluster_sizes": None}]
+
+
 def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
-    rows = [{"label": "bfcl_real", "method": "percentile", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.5, "reps": 200,
-             "error_rate_assumed": 0.3, "coverage": 0.9, "mean_ci_width": 0.78},
-            {"label": "bfcl_real", "method": "percentile", "n_findings": 11, "fail_cases": 19, "planted_phi": 0.0, "reps": 200,
-             "error_rate_assumed": 0.3, "coverage": 0.81, "mean_ci_width": 0.79},
-            {"label": "40_findings", "n_findings": 36, "fail_cases": 76, "planted_phi": 0.5, "reps": 200,
-             "error_rate_assumed": 0.3, "coverage": 0.915, "mean_ci_width": 0.43}]
-    f = tmp_path / "cov.json"; f.write_text(json.dumps(rows))
+    f = tmp_path / "cov.json"; f.write_text(json.dumps(_cov_rows()))
     monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
     c = RP.coverage_caveat()
-    assert "19 cases, 11 findings" in c and "90%" in c and "76" not in c and "16 findings" not in c
+    assert "19 cases, 11 findings" in c and "90%" in c and "16 findings" not in c
+
+
+def test_coverage_study_uses_cluster_sizes_from_frozen_labels():
+    """review-2 #3: the bfcl_real configuration has the frozen labels' cluster structure, not 8x2 + 3x1."""
+    from analysis import coverage_study as C
+    assert C.bfcl_fail_cluster_sizes() == FROZEN_SIZES
+    label, make, sizes = C.configs()[0]
+    d = make(10_000, 0.0)
+    import collections
+    assert label == "bfcl_real" and sizes == FROZEN_SIZES
+    assert sorted(collections.Counter(d.findings).values()) == FROZEN_SIZES and set(d.labels) == {"fail"}
 
 
 def test_tests_do_not_write_to_results(monkeypatch):
@@ -290,12 +310,20 @@ def test_pilot_report_prints_coverage_next_to_every_ci():
     RP.CI_NOTES.clear()
 
 
-def test_pilot_report_first_line_is_coverage_disclaimer():
+def test_pilot_report_first_line_is_coverage_disclaimer(tmp_path, monkeypatch):
+    """review-2 #3: the first line carries the computed coverage (planted phi 0, CI method in use) from the coverage
+    file, built on the frozen cluster sizes; nothing is hardcoded and rows of an older design are ignored."""
     r1, r2, capped = _bfcl_inputs()
-    text = RP.build(r1, r2, {**TH, "n_boot": 30}, capped)
+    f = tmp_path / "cov.json"
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    f.write_text(json.dumps(_cov_rows(cov0=0.734)))
+    first = RP.build(r1, r2, {**TH, "n_boot": 0}, capped).splitlines()[0]
+    assert first.startswith("At BFCL size the nominal 95% CI covers only ~73% under no correlation (percentile CI; 200 ")
+    assert first.endswith("these results are descriptive and are not evidence for or against P1.")
+    f.write_text(json.dumps(_cov_rows(cov0=0.734, sizes=[2] * 8 + [1] * 3)))   # old design: not used
+    first = RP.build(r1, r2, {**TH, "n_boot": 0}, capped).splitlines()[0]
+    assert "73%" not in first and "no simulated coverage" in first
     RP.CI_NOTES.clear()
-    assert text.splitlines()[0] == ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; "
-                                    "these results are descriptive and are not evidence for or against P1.")
 
 
 # ---------------------------------------------------------------- review #16 (minor)

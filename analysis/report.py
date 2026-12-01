@@ -47,11 +47,35 @@ def fci(c, kind="other"):
     return s + (f" [{note}]" if note else "")
 
 
+def bfcl_coverage_rows(method=None):
+    """Simulated-coverage rows for BFCL's real size, used only if they were built on the cluster sizes derived
+    from the frozen labels (review-2 #3); rows from an older study design are ignored."""
+    if not os.path.exists(COVERAGE_FILE):
+        return []
+    from analysis.coverage_study import bfcl_fail_cluster_sizes
+    sizes = bfcl_fail_cluster_sizes()
+    return [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real" and r.get("cluster_sizes") == sizes
+            and (method is None or r.get("method", "percentile") == method)]
+
+
+def pilot_first_line(method):
+    """The pilot report's first line, with the simulated coverage under no correlation (planted phi 0) for the CI
+    method in use, read from the coverage study's output; no figure is hardcoded (review-2 #3)."""
+    r = [x for x in bfcl_coverage_rows(method) if x["planted_phi"] == 0.0 and x.get("coverage") is not None]
+    if r:
+        c = r[0]["coverage"]
+        cov = (f"covers {'only ' if c < 0.95 else ''}~{c:.0%} under no correlation ({method} CI; "
+               f"{r[0]['reps']} simulated datasets, analysis/coverage_study.py)")
+    else:
+        cov = "has no simulated coverage for BFCL's frozen cluster structure (run analysis/coverage_study.py)"
+    return (f"At BFCL size the nominal 95% CI {cov}; these results are descriptive and are not evidence for or "
+            "against P1.")
+
+
 def pilot_ci_notes(method):
     """Coverage notes for the pilot: simulated coverage at BFCL's real size for phi CIs (by method);
     other statistics' coverage was not simulated."""
-    rows = [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real" and r.get("method", "percentile") == method] \
-        if os.path.exists(COVERAGE_FILE) else []
+    rows = bfcl_coverage_rows(method)
     cov = sorted(r["coverage"] for r in rows)
     phi = (f"sim. coverage {cov[0]:.0%}–{cov[-1]:.0%} at BFCL size ({method})" if cov
            else "coverage not simulated (run analysis/coverage_study.py)")
@@ -167,7 +191,7 @@ def coverage_caveat():
     """Caveat for the BFCL pilot: simulated coverage at BFCL's real answerable FAIL size only."""
     if not os.path.exists(COVERAGE_FILE):
         return "Simulated coverage: not computed (run analysis/coverage_study.py)."
-    rows = [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real"]
+    rows = bfcl_coverage_rows()
     rows.sort(key=lambda r: (r.get("method", "percentile") != "percentile", -r["planted_phi"]))
     if not rows:
         return "Simulated coverage at BFCL's real size: not computed (re-run analysis/coverage_study.py)."
@@ -202,10 +226,6 @@ def is_pilot(ds):
     return not CONFIRMATORY_BENCHMARKS <= set(ds.benchmark[np.asarray(ds.answerable, bool)])
 
 
-PILOT_FIRST_LINE = ("At BFCL size the nominal 95% CI covers only ~81% under no correlation; these results are "
-                    "descriptive and are not evidence for or against P1.")
-
-
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot."""
     pilot = pilot or is_pilot(run1)
@@ -214,7 +234,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         CI_NOTES.update(pilot_ci_notes(th.get("ci_method", "percentile")))
     models = list(run1.verdicts)
     ans = run1.subset(run1.answerable)
-    L = [PILOT_FIRST_LINE, ""] if pilot else []
+    L = [pilot_first_line(th.get("ci_method", "percentile")), ""] if pilot else []
     L += ["# Cross-family auditor error correlation: analysis report", "",
          f"Thresholds: `{json.dumps({k: v for k, v in th.items() if not k.startswith('_')})}`", ""]
     if pilot:
