@@ -310,7 +310,7 @@ def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
     f = tmp_path / "cov.json"; f.write_text(json.dumps(_cov_rows()))
     monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
     c = RP.coverage_caveat()
-    assert "19 cases, 11 findings" in c and "90%" in c and "16 findings" not in c
+    assert "19 cases, 11 findings" in c and "90.0%" in c and "16 findings" not in c
 
 
 def test_coverage_caveat_describes_both_methods(tmp_path, monkeypatch):
