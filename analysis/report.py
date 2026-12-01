@@ -266,19 +266,36 @@ def is_pilot(ds):
 CONFIRMATORY_COVERAGE_LABEL = "bfcl_deepswe_real"
 
 
-def confirmatory_gate(th):
-    """PREREG section 11 (2026-11-26): before the BFCL+DeepSWE analysis, coverage is re-simulated at its actual size
-    and BCa is used if percentile coverage is below th['bca_if_percentile_coverage_below']. That rule is not
-    implemented yet (review-2 #6): a confirmatory build is refused until the coverage study has rows at the
-    BFCL+DeepSWE size and the thresholds record that the rule was applied ('bca_rule_applied')."""
+def fail_cluster_sizes(ds):
+    """Sorted answerable FAIL cases per finding of a dataset: the cluster structure a coverage row must match."""
+    d = ds.subset(np.asarray(ds.answerable, bool) & (ds.labels == "fail"))
+    return sorted(collections.Counter(d.findings).values())
+
+
+def confirmatory_gate(th, ds):
+    """PREREG section 11 (2026-11-26), decided in code (review-3 #2): before the BFCL+DeepSWE analysis, coverage is
+    simulated at its actual size; if the percentile CI's coverage under no correlation (planted phi 0) is below
+    th['bca_if_percentile_coverage_below'], the analysis must use BCa. Refused unless the coverage file has
+    'bfcl_deepswe_real' rows whose cluster sizes match the data being analysed (answerable FAIL cases per finding),
+    one of them the percentile row at planted phi 0 with a defined coverage, and ci_method obeys the rule."""
     rows = ([r for r in _coverage_file_rows() if r.get("label") == CONFIRMATORY_COVERAGE_LABEL]
             if os.path.exists(COVERAGE_FILE) else [])
     if not rows:
         raise PermissionError("confirmatory build refused: coverage at the real BFCL+DeepSWE size has not been simulated "
                               f"(no '{CONFIRMATORY_COVERAGE_LABEL}' rows in {os.path.basename(COVERAGE_FILE)})")
-    if not th.get("bca_rule_applied"):
-        raise PermissionError("confirmatory build refused: the PREREG section 11 BCa rule has not been applied "
-                              "(thresholds have no 'bca_rule_applied' record)")
+    sizes = fail_cluster_sizes(ds)
+    stale = [r for r in rows if r.get("cluster_sizes") != sizes]
+    if stale:
+        raise PermissionError(f"confirmatory build refused: {len(stale)} '{CONFIRMATORY_COVERAGE_LABEL}' rows were not "
+                              f"simulated on this data's cluster sizes ({len(sizes)} findings, {sum(sizes)} FAIL cases)")
+    p0 = [r for r in rows if r.get("method", "percentile") == "percentile" and r.get("planted_phi") == 0.0]
+    if not p0 or p0[0].get("coverage") is None:
+        raise PermissionError("confirmatory build refused: no defined percentile coverage at planted phi 0 at the "
+                              "BFCL+DeepSWE size")
+    cov, thr, method = p0[0]["coverage"], th["bca_if_percentile_coverage_below"], th.get("ci_method", "percentile")
+    if cov < thr and method != "bca":
+        raise PermissionError(f"confirmatory build refused: percentile coverage {cov:.1%} is below {thr:.0%}, so PREREG "
+                              f"section 11 requires ci_method 'bca' (thresholds have {method!r})")
 
 
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
@@ -286,7 +303,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     build passes confirmatory_gate first."""
     pilot = pilot or is_pilot(run1)
     if not pilot:
-        confirmatory_gate(th)
+        confirmatory_gate(th, run1)
     CI_NOTES.clear()
     if pilot:
         CI_NOTES.update(pilot_ci_notes(th.get("ci_method", "percentile")))

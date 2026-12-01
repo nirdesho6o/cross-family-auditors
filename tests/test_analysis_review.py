@@ -18,7 +18,7 @@ from analysis import core, data as D, prereg as P, report as RP, synthetic as S 
 
 TH = {"saturation_min_errors": 5, "n_boot": 200, "seed": 7, "p1_expected_difference": 0.15,
       "p1_refute_point_threshold": 0.05, "p2_max_fraction_of_independent_gain": 0.5, "p3_min_margin": 0.10,
-      "pilot_no_verdicts": True}
+      "pilot_no_verdicts": True, "bca_if_percentile_coverage_below": 0.92}
 
 
 # ---------------------------------------------------------------- pre-registered constants
@@ -139,14 +139,21 @@ def _bfcl_inputs():
     return r1, r2, capped
 
 
-def _allow_confirmatory(monkeypatch, tmp_path, th):
-    """Stand-in for the not-yet-implemented section 11 step: a coverage file with BFCL+DeepSWE-size rows and
-    thresholds recording that the BCa rule was applied."""
+def _confirmatory_rows(ds, cov0=0.93, sizes=None):
+    import collections
+    if sizes is None:                                     # computed here, independently of report.fail_cluster_sizes
+        sizes = sorted(collections.Counter(ds.findings[np.asarray(ds.answerable, bool) & (ds.labels == "fail")]).values())
+    return [{"label": RP.CONFIRMATORY_COVERAGE_LABEL, "method": m, "planted_phi": p, "reps": 200, "cluster_sizes": sizes,
+             "coverage": cov0 if (m, p) == ("percentile", 0.0) else 0.94} for m in ("percentile", "bca") for p in (0.5, 0.0)]
+
+
+def _allow_confirmatory(monkeypatch, tmp_path, th, ds):
+    """A coverage file with BFCL+DeepSWE-size rows on ds's cluster sizes, percentile coverage above the s11
+    threshold, so the gate lets a percentile analysis through."""
     f = tmp_path / "cov_confirmatory.json"
-    f.write_text(json.dumps([{"label": RP.CONFIRMATORY_COVERAGE_LABEL, "method": "percentile", "planted_phi": 0.0,
-                              "coverage": 0.93, "reps": 200}]))
+    f.write_text(json.dumps(_confirmatory_rows(ds)))
     monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
-    return {**th, "bca_rule_applied": {"percentile_coverage": 0.93, "ci_method": "percentile"}}
+    return th
 
 
 def _confirmatory_inputs():
@@ -158,19 +165,31 @@ def _confirmatory_inputs():
 
 
 def test_confirmatory_build_refused_until_coverage_and_bca_rule(tmp_path, monkeypatch):
-    """review-2 #6: BFCL+DeepSWE data is refused unless coverage at that size was simulated and the s11 BCa rule
-    applied; BFCL-only (pilot) data is not gated."""
+    """review-2 #6, review-3 #2: the s11 rule is decided in code. BFCL+DeepSWE data is refused without coverage rows
+    at that size on the data's own cluster sizes; with percentile coverage below 0.92 it is refused unless
+    ci_method is 'bca'; BFCL-only (pilot) data is not gated."""
     r1, r2, capped = _confirmatory_inputs()
     th = {**TH, "n_boot": 0}
     f = tmp_path / "cov.json"; monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    build = lambda t: RP.build(r1, r2, t, capped, pilot=False)
     f.write_text(json.dumps(_cov_rows()))                                  # BFCL-size rows only
-    with pytest.raises(PermissionError, match="coverage at the real BFCL\+DeepSWE size"):
-        RP.build(r1, r2, {**th, "bca_rule_applied": True}, capped, pilot=False)
-    f.write_text(json.dumps(_cov_rows() + [{"label": RP.CONFIRMATORY_COVERAGE_LABEL, "method": "percentile",
-                                            "planted_phi": 0.0, "coverage": 0.9, "reps": 200}]))
-    with pytest.raises(PermissionError, match="BCa rule has not been applied"):
-        RP.build(r1, r2, th, capped, pilot=False)
-    assert "decision: **" in RP.build(r1, r2, {**th, "bca_rule_applied": True}, capped, pilot=False)
+    with pytest.raises(PermissionError, match="coverage at the real BFCL\\+DeepSWE size"):
+        build(th)
+    f.write_text(json.dumps(_confirmatory_rows(r1, cov0=0.90)))
+    with pytest.raises(PermissionError, match="requires ci_method 'bca'"):
+        build({**th, "bca_rule_applied": True})                             # reviewer's case: the old manual flag passed it
+    with pytest.raises(PermissionError, match="percentile coverage 90.0% is below 92%.*requires ci_method 'bca'"):
+        build(th)                                                           # 0.90 + percentile: refused
+    assert "decision: **" in build({**th, "ci_method": "bca"})              # 0.90 + BCa: allowed
+    f.write_text(json.dumps(_confirmatory_rows(r1, cov0=0.93)))
+    assert "decision: **" in build(th)                                      # 0.93 + percentile: allowed
+    f.write_text(json.dumps(_confirmatory_rows(r1, cov0=0.93, sizes=[1] * 30)))
+    with pytest.raises(PermissionError, match="not simulated on this data's cluster sizes"):
+        build(th)
+    f.write_text(json.dumps([{**r, "coverage": None} if (r["method"], r["planted_phi"]) == ("percentile", 0.0) else r
+                             for r in _confirmatory_rows(r1)]))
+    with pytest.raises(PermissionError, match="no defined percentile coverage"):
+        build(th)
     RP.CI_NOTES.clear()
     p1_, p2_, c_ = _bfcl_inputs()
     RP.build(p1_, p2_, th, c_)                                             # pilot: not gated
@@ -470,7 +489,7 @@ def test_deepswe_pass_cases_never_in_pass_class_analyses(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "p1", p1_spy)
     monkeypatch.setattr(P, "per_model", pm_spy)
     monkeypatch.setattr(P, "pooled_pair", pp_spy)
-    RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
+    RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}, r1), capped)
     RP.CI_NOTES.clear()
     assert seen and all(s <= {"bfcl"} for s in seen), seen
     for fn, calls in both_cls.items():
@@ -680,7 +699,7 @@ def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch, t
     real_p2 = P.p2
     monkeypatch.setattr(P, "p2", lambda ds, maj, th, invalid="error": calls.append(
         set(ds.subset(ds.labels == "pass").benchmark)) or real_p2(ds, maj, th, invalid))
-    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
+    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}, r1), capped)
     RP.CI_NOTES.clear()
     assert sum(c <= {"bfcl"} for c in calls) == 4                 # primary + secondary, with and without always-on
     assert sum("deepswe" in c for c in calls) == 2                # the inclusive exploratory version, both treatments
@@ -760,7 +779,7 @@ def test_p2_has_a_single_docstring():
 
 def test_p2_and_pooled_headings_state_the_pass_side(monkeypatch, tmp_path):
     r1, r2, capped = _confirmatory_inputs()
-    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}), capped)
+    text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}, r1), capped)
     RP.CI_NOTES.clear()
     sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
     p2_4 = [l for l in sec4.splitlines() if l.startswith("**P2")]
