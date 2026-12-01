@@ -365,6 +365,22 @@ def test_coverage_caveat_describes_both_methods(tmp_path, monkeypatch):
     assert "BCa (planted phi 0.25): 91.5%" in RP.coverage_caveat()        # not rounded up to the threshold
 
 
+def test_coverage_none_prints_undefined(tmp_path, monkeypatch):
+    """review-3 #5: coverage_study writes coverage None when no repetition gave a defined CI; the caveat, the CI
+    notes, the larger-size rows and the first line print 'undefined' instead of crashing."""
+    rows = [{**r, "coverage": None, "mean_ci_width": None} if r.get("method") == "percentile" else r
+            for r in _cov_rows(bca0=0.805)]
+    f = tmp_path / "cov.json"; f.write_text(json.dumps(rows))
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    c = RP.coverage_caveat()
+    assert "percentile (planted phi 0.0): undefined (mean width undefined)" in c
+    assert "Undefined (no defined CI in any repetition): percentile (planted phi 0.5), percentile (planted phi 0.0)" in c
+    assert "40-finding design (36 findings, ~76 cases in the FAIL class), percentile (planted phi 0.5): undefined" in c
+    assert RP.pilot_ci_notes("percentile")["phi"] == "sim. coverage undefined at BFCL size (percentile)"
+    assert "undefined in" not in RP.pilot_ci_notes("bca")["phi"]
+    assert "undefined simulated coverage" in RP.pilot_first_line("percentile")
+
+
 def test_coverage_study_uses_cluster_sizes_from_frozen_labels():
     """review-2 #3: the bfcl_real configuration has the frozen labels' cluster structure, not 8x2 + 3x1."""
     from analysis import coverage_study as C

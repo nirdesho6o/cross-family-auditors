@@ -64,11 +64,18 @@ def bfcl_coverage_rows(method=None):
             and (method is None or r.get("method", "percentile") == method)]
 
 
+def _pct(x, nd=1):
+    """A coverage figure, or 'undefined' when the study had no defined CI in any repetition (coverage None)."""
+    return "undefined" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x:.{nd}%}"
+
+
 def pilot_first_line(method):
     """The pilot report's first line, with the simulated coverage under no correlation (planted phi 0) for the CI
     method in use, read from the coverage study's output; no figure is hardcoded (review-2 #3)."""
-    r = [x for x in bfcl_coverage_rows(method) if x["planted_phi"] == 0.0 and x.get("coverage") is not None]
-    if r:
+    r = [x for x in bfcl_coverage_rows(method) if x["planted_phi"] == 0.0]
+    if r and r[0].get("coverage") is None:
+        cov = f"has undefined simulated coverage under no correlation ({method} CI; no defined CI in any repetition)"
+    elif r:
         c = r[0]["coverage"]
         cov = (f"covers {'only ' if c < 0.95 else ''}~{c:.0%} under no correlation ({method} CI; "
                f"{r[0]['reps']} simulated datasets, analysis/coverage_study.py)")
@@ -82,8 +89,11 @@ def pilot_ci_notes(method):
     """Coverage notes for the pilot: simulated coverage at BFCL's real size for phi CIs (by method);
     other statistics' coverage was not simulated."""
     rows = bfcl_coverage_rows(method)
-    cov = sorted(r["coverage"] for r in rows)
-    phi = (f"sim. coverage {cov[0]:.0%}–{cov[-1]:.0%} at BFCL size ({method})" if cov
+    cov = sorted(r["coverage"] for r in rows if r.get("coverage") is not None)
+    n_undef = sum(r.get("coverage") is None for r in rows)
+    undef = f"; undefined in {n_undef} of {len(rows)} rows" if n_undef else ""
+    phi = (f"sim. coverage {cov[0]:.0%}–{cov[-1]:.0%} at BFCL size ({method}{undef})" if cov
+           else f"sim. coverage undefined at BFCL size ({method})" if rows
            else "coverage not simulated (run analysis/coverage_study.py)")
     return {"phi": phi, "other": "coverage not simulated for this statistic"}
 
@@ -217,9 +227,11 @@ def coverage_caveat(method="percentile", threshold=0.92):
         return "Simulated coverage at BFCL's real size: not computed (re-run analysis/coverage_study.py)."
     r0 = rows[0]
     name = lambda r: f"{'BCa' if r.get('method') == 'bca' else 'percentile'} (planted phi {r['planted_phi']})"
-    parts = [f"{name(r)}: {r['coverage']:.1%} (mean width {r['mean_ci_width']:.2f})" for r in rows]
-    below = [name(r) for r in rows if r["coverage"] < threshold]
-    above = [name(r) for r in rows if r["coverage"] >= threshold]
+    width = lambda r: "undefined" if r.get("mean_ci_width") is None else f"{r['mean_ci_width']:.2f}"
+    parts = [f"{name(r)}: {_pct(r.get('coverage'))} (mean width {width(r)})" for r in rows]
+    below = [name(r) for r in rows if r.get("coverage") is not None and r["coverage"] < threshold]
+    above = [name(r) for r in rows if r.get("coverage") is not None and r["coverage"] >= threshold]
+    undefined = [name(r) for r in rows if r.get("coverage") is None]
     methods = sorted({r.get("method", "percentile") for r in rows}, key=lambda m: m != "percentile")
     return (f"Simulated coverage of nominal 95% findings-level bootstrap CIs for phi ("
             + " and ".join("BCa" if m == "bca" else "percentile" for m in methods)
@@ -227,7 +239,8 @@ def coverage_caveat(method="percentile", threshold=0.92):
             f"{r0['error_rate_assumed']} assumed; {r0['reps']} synthetic datasets per row, analysis/coverage_study.py): "
             + "; ".join(parts) + f". The CIs in this report use the {'BCa' if method == 'bca' else 'percentile'} method. "
             f"Below the PREREG §11 threshold of {threshold:.0%}: {', '.join(below) or 'none'}. At or above it: "
-            f"{', '.join(above) or 'none'}. Coverage was simulated only for phi, so other intervals carry no coverage figure."
+            f"{', '.join(above) or 'none'}." + (f" Undefined (no defined CI in any repetition): {', '.join(undefined)}."
+                                               if undefined else "") + " Coverage was simulated only for phi, so other intervals carry no coverage figure."
             + larger_sizes_coverage())
 
 
@@ -239,7 +252,7 @@ def larger_sizes_coverage():
         return ""
     rows.sort(key=lambda r: (r["label"] != "40_findings", r.get("method", "percentile") != "percentile", -r["planted_phi"]))
     parts = [f"{r['label'].split('_')[0]}-finding design ({r['n_findings']} findings, ~{r['fail_cases']} cases in the FAIL class), "
-             f"{'BCa' if r.get('method') == 'bca' else 'percentile'} (planted phi {r['planted_phi']}): {r['coverage']:.1%}"
+             f"{'BCa' if r.get('method') == 'bca' else 'percentile'} (planted phi {r['planted_phi']}): {_pct(r.get('coverage'))}"
              for r in rows]
     return " For comparison, at larger synthetic sizes: " + "; ".join(parts) + "."
 
