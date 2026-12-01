@@ -103,14 +103,16 @@ def completion_section(datasets):
 # ---------------------------------------------------------------- shared formatting
 
 def changes_s7(r):
-    """True only where the s11 refute rule decides differently from s7 (review-2 #11): s11 refutes on a point
-    estimate below the threshold whatever the CI; s7 refutes on <= 0, or on a CI including 0 with the estimate
-    below the threshold. They differ only when the CI excludes 0 and 0 < estimate < threshold."""
+    """True only where the s11 refute rule decides differently from s7 (review-2 #11, review-3 #3): s11 refutes on
+    a point estimate below the threshold whatever the CI; s7 refutes on <= 0, or on a CI including 0 with the
+    estimate below the threshold. They differ when 0 < estimate < threshold and the CI excludes 0, is undefined,
+    or is absent (n_boot 0): s7 would not refute there."""
     t, d, c = r.get("refute_point_threshold"), r.get("difference"), r.get("ci_findings")
-    if r.get("decision") != "refuted" or t is None or not c or d is None or not math.isfinite(d):
+    if r.get("decision") != "refuted" or t is None or d is None or not math.isfinite(d) or not 0 < d < t:
         return False
-    lo, hi = c["lo"], c["hi"]
-    return 0 < d < t and math.isfinite(lo) and math.isfinite(hi) and not (lo <= 0 <= hi)
+    if not c or not (math.isfinite(c["lo"]) and math.isfinite(c["hi"])):
+        return True
+    return not (c["lo"] <= 0 <= c["hi"])
 
 
 def p1_lines(r, title):

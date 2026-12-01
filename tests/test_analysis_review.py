@@ -283,6 +283,11 @@ def test_refute_rule_change_flagged_in_report():
     assert not flagged(ci_findings={"lo": -0.03, "hi": 0.05, "share_undefined": 0})            # CI includes 0
     assert not flagged(ci_findings={"lo": 0.0, "hi": 0.05, "share_undefined": 0})              # 0 on the bound
     assert not flagged(decision="inconclusive")
+    # review-3 #3: 0 < estimate < 0.05 with an undefined or absent CI - s7 would not refute, so flag it
+    assert flagged(ci_findings={"lo": math.nan, "hi": math.nan, "share_undefined": 1.0})
+    assert flagged(ci_findings=None)
+    assert "changes §7" in RP.p1_lines({k: v for k, v in r.items() if k != "ci_findings"}, "t")[0]
+    assert not flagged(difference=-0.01, ci_findings=None)
     ds = S.make(n_findings=10, seed=3)
     assert P.p1(ds, S.SAME_PAIRS, S.MAJORITY, {**TH, "n_boot": 0})["refute_point_threshold"] == 0.05
 
