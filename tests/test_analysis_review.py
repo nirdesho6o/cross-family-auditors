@@ -313,6 +313,22 @@ def test_pilot_caveat_uses_bfcl_real_size(tmp_path, monkeypatch):
     assert "19 cases, 11 findings" in c and "90%" in c and "16 findings" not in c
 
 
+def test_coverage_caveat_describes_both_methods(tmp_path, monkeypatch):
+    """review-2 #7: the caveat names both methods and compares each row with the s11 threshold; it does not
+    call every row short of nominal when a BCa row is above it."""
+    f = tmp_path / "cov.json"; f.write_text(json.dumps(_cov_rows(cov0=0.80, bca0=0.805)))
+    monkeypatch.setattr(RP, "COVERAGE_FILE", str(f))
+    c = RP.coverage_caveat()                       # defaults: percentile CIs, s11 threshold 0.92
+    assert "(percentile and BCa)" in c and "Both fall short" not in c and "percentile CI for phi" not in c
+    assert "BCa (planted phi 0.5): 97.5%" in c and "use the percentile method" in c
+    below, above = c.split("Below the PREREG §11 threshold of 92%: ")[1].split(". At or above it: ")
+    assert above.startswith("BCa (planted phi 0.5)") and "BCa (planted phi 0.5)" not in below
+    assert "percentile (planted phi 0.0)" in below and "BCa (planted phi 0.0)" in below
+    f.write_text(json.dumps(_cov_rows(cov0=0.80, bca0=0.805) + [{**_cov_rows()[0], "method": "bca", "planted_phi": 0.25,
+                                                                 "coverage": 0.915}]))
+    assert "BCa (planted phi 0.25): 91.5%" in RP.coverage_caveat()        # not rounded up to the threshold
+
+
 def test_coverage_study_uses_cluster_sizes_from_frozen_labels():
     """review-2 #3: the bfcl_real configuration has the frozen labels' cluster structure, not 8x2 + 3x1."""
     from analysis import coverage_study as C

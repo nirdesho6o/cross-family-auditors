@@ -47,6 +47,11 @@ def fci(c, kind="other"):
     return s + (f" [{note}]" if note else "")
 
 
+def _coverage_file_rows():
+    with open(COVERAGE_FILE) as fh:
+        return json.load(fh)
+
+
 def bfcl_coverage_rows(method=None):
     """Simulated-coverage rows for BFCL's real size, used only if they were built on the cluster sizes derived
     from the frozen labels (review-2 #3); rows from an older study design are ignored."""
@@ -54,7 +59,7 @@ def bfcl_coverage_rows(method=None):
         return []
     from analysis.coverage_study import bfcl_fail_cluster_sizes
     sizes = bfcl_fail_cluster_sizes()
-    return [r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == "bfcl_real" and r.get("cluster_sizes") == sizes
+    return [r for r in _coverage_file_rows() if r.get("label") == "bfcl_real" and r.get("cluster_sizes") == sizes
             and (method is None or r.get("method", "percentile") == method)]
 
 
@@ -187,8 +192,9 @@ def p1_both(ds, majority, th, title, pilot, cls="fail"):
 COVERAGE_FILE = os.path.join(ROOT, "results", "analysis_coverage_synthetic.json")
 
 
-def coverage_caveat():
-    """Caveat for the BFCL pilot: simulated coverage at BFCL's real answerable FAIL size only."""
+def coverage_caveat(method="percentile", threshold=0.92):
+    """Caveat for the BFCL pilot: simulated coverage at BFCL's real answerable FAIL size, for both CI methods the
+    study simulates (percentile and BCa), each row compared with the section 11 threshold (review-2 #7)."""
     if not os.path.exists(COVERAGE_FILE):
         return "Simulated coverage: not computed (run analysis/coverage_study.py)."
     rows = bfcl_coverage_rows()
@@ -196,13 +202,18 @@ def coverage_caveat():
     if not rows:
         return "Simulated coverage at BFCL's real size: not computed (re-run analysis/coverage_study.py)."
     r0 = rows[0]
-    parts = [f"{r.get('method', 'percentile')}, planted phi {r['planted_phi']}: {r['coverage']:.0%} "
-             f"(mean width {r['mean_ci_width']:.2f})" for r in rows]
-    return (f"Simulated coverage of the nominal 95% findings-level percentile CI for phi at BFCL's real answerable "
-            f"FAIL size ({r0['fail_cases']} cases, {r0['n_findings']} findings; error rate {r0['error_rate_assumed']} "
-            f"assumed; {r0['reps']} synthetic datasets, analysis/coverage_study.py): " + "; ".join(parts)
-            + ". Both fall short of nominal 95% at this size (PREREG §11 threshold: 92%); coverage was simulated "
-            "only for phi, so other intervals carry no coverage figure.")
+    name = lambda r: f"{'BCa' if r.get('method') == 'bca' else 'percentile'} (planted phi {r['planted_phi']})"
+    parts = [f"{name(r)}: {r['coverage']:.1%} (mean width {r['mean_ci_width']:.2f})" for r in rows]
+    below = [name(r) for r in rows if r["coverage"] < threshold]
+    above = [name(r) for r in rows if r["coverage"] >= threshold]
+    methods = sorted({r.get("method", "percentile") for r in rows}, key=lambda m: m != "percentile")
+    return (f"Simulated coverage of nominal 95% findings-level bootstrap CIs for phi ("
+            + " and ".join("BCa" if m == "bca" else "percentile" for m in methods)
+            + f") at BFCL's real answerable FAIL size ({r0['fail_cases']} cases, {r0['n_findings']} findings; error rate "
+            f"{r0['error_rate_assumed']} assumed; {r0['reps']} synthetic datasets per row, analysis/coverage_study.py): "
+            + "; ".join(parts) + f". The CIs in this report use the {'BCa' if method == 'bca' else 'percentile'} method. "
+            f"Below the PREREG §11 threshold of {threshold:.0%}: {', '.join(below) or 'none'}. At or above it: "
+            f"{', '.join(above) or 'none'}. Coverage was simulated only for phi, so other intervals carry no coverage figure.")
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
@@ -234,7 +245,7 @@ def confirmatory_gate(th):
     and BCa is used if percentile coverage is below th['bca_if_percentile_coverage_below']. That rule is not
     implemented yet (review-2 #6): a confirmatory build is refused until the coverage study has rows at the
     BFCL+DeepSWE size and the thresholds record that the rule was applied ('bca_rule_applied')."""
-    rows = ([r for r in json.load(open(COVERAGE_FILE)) if r.get("label") == CONFIRMATORY_COVERAGE_LABEL]
+    rows = ([r for r in _coverage_file_rows() if r.get("label") == CONFIRMATORY_COVERAGE_LABEL]
             if os.path.exists(COVERAGE_FILE) else [])
     if not rows:
         raise PermissionError("confirmatory build refused: coverage at the real BFCL+DeepSWE size has not been simulated "
@@ -260,7 +271,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
          f"Thresholds: `{json.dumps({k: v for k, v in th.items() if not k.startswith('_')})}`", ""]
     if pilot:
         L += ["> **BFCL only: descriptive pilot (PREREG §6 and §11, 2026-11-26).** Estimates and intervals only; no "
-              "supported/refuted verdicts. Verdicts are issued only on BFCL + DeepSWE.", "", "> " + coverage_caveat(), ""]
+              "supported/refuted verdicts. Verdicts are issued only on BFCL + DeepSWE.", "", "> " + coverage_caveat(th.get("ci_method", "percentile"),
+                                                                       th.get("bca_if_percentile_coverage_below", 0.92)), ""]
     L += [REFUTE_RULE_NOTE, ""]
     L += ["Interpretation choices the PREREG text leaves open (applied below):", ""]
     L += [f"- `{k}`: {v}" for k, v in P.INTERPRETATIONS.items()] + [""]
