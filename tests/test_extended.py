@@ -165,10 +165,30 @@ def real_dirs(monkeypatch, tmp_path):
     return c, m2
 
 
-def test_extended_load_refused_until_v2_is_pinned(real_dirs):
-    assert D.FROZEN2_COMMIT is None and D.FROZEN2_MANIFEST_SHA256 is None      # not frozen yet
+def test_extended_load_refused_when_v2_is_not_pinned(real_dirs, monkeypatch):
+    monkeypatch.setattr(D, "FROZEN2_COMMIT", None)
     with pytest.raises(PermissionError, match="not frozen yet"):
         D.load_real(("bfcl",), extended=True)
+
+
+def test_committed_ext_manifest_equals_blob_at_data_frozen_v2():
+    """The committed results/extended/raw_manifest.json is byte-identical to its blob at data-frozen-v2 (4955e9d),
+    read through the pinned commit and hash. Reads the manifest only, no raw file."""
+    import hashlib
+    import subprocess
+    assert D.FROZEN2_COMMIT == "4955e9d7bc93e818de11008b465fe8161f3210f4"
+    assert subprocess.run(["git", "-C", ROOT, "rev-parse", "refs/tags/data-frozen-v2^{commit}"], capture_output=True,
+                          text=True).stdout.strip() == D.FROZEN2_COMMIT
+    blob = D.manifest_at_tag_v2()
+    assert blob == open(D.EXT_MANIFEST, "rb").read()
+    assert hashlib.sha256(blob).hexdigest() == D.FROZEN2_MANIFEST_SHA256
+    assert sorted(json.loads(blob)["sha256"]) == ["raw.jsonl", "raw_rep2.jsonl"]
+
+
+def test_v2_pin_mismatch_refused(monkeypatch):
+    monkeypatch.setattr(D, "FROZEN2_MANIFEST_SHA256", "0" * 64)
+    with pytest.raises(PermissionError):
+        D.manifest_at_tag_v2()
 
 
 def test_each_file_is_read_only_for_its_own_models(real_dirs, monkeypatch):
