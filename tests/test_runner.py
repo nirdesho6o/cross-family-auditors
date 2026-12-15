@@ -228,3 +228,41 @@ def test_legacy_records_without_replicate_count_as_pass_1(tmp_path):
     calls = []
     R.run(["fake"], CASES[:1], {"fake": M}, lambda m, pr, t: calls.append(1) or ad(m, pr, t), p, nosleep, log=lambda *a: None)
     assert calls == []
+
+
+def _fake_http(monkeypatch, seen, status=200, payload=None):
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def fake_urlopen(req, timeout):
+        seen["body"] = json.loads(req.data)
+        if status != 200:
+            raise R.urllib.error.HTTPError(req.full_url, status, "err", {}, io.BytesIO(json.dumps(payload).encode()))
+        return Resp(json.dumps({"model": "v1", "choices": [{"finish_reason": "stop", "message": {"content": "VERDICT: PASS"}}],
+                                "usage": {}}).encode())
+    monkeypatch.setenv("FAKE_KEY_FOR_TEST", "k")
+    monkeypatch.setattr(R.urllib.request, "urlopen", fake_urlopen)
+
+
+def test_max_tokens_param_name_configurable(monkeypatch):
+    """OpenAI reasoning models reject max_tokens and need max_completion_tokens (access check 2026-12-15)."""
+    seen = {}
+    _fake_http(monkeypatch, seen)
+    R.openai_chat(_cfg(max_tokens_param="max_completion_tokens"), "hi", 0)
+    assert seen["body"]["max_completion_tokens"] == 50 and "max_tokens" not in seen["body"]
+    R.openai_chat(_cfg(), "hi", 0)
+    assert seen["body"]["max_tokens"] == 50 and "max_completion_tokens" not in seen["body"]
+
+
+def test_unsupported_max_tokens_parameter_is_not_over_context(monkeypatch):
+    """A 400 'Unsupported parameter: max_tokens' was classified as over_context (counted done, never retried)."""
+    seen = {}
+    err = {"error": {"message": "Unsupported parameter: 'max_tokens' is not supported with this model. Use "
+                                "'max_completion_tokens' instead.", "type": "invalid_request_error",
+                     "param": "max_tokens", "code": "unsupported_parameter"}}
+    _fake_http(monkeypatch, seen, 400, err)
+    with pytest.raises(R.Fatal):
+        R.openai_chat(_cfg(), "hi", 0)
+    _fake_http(monkeypatch, seen, 400, {"error": {"message": "This model's maximum context length is 8192 tokens"}})
+    with pytest.raises(R.OverContext):
+        R.openai_chat(_cfg(), "hi", 0)

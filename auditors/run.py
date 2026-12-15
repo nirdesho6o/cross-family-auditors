@@ -136,8 +136,10 @@ def openai_chat(m, prompt, temperature):
     key = os.environ.get(m["api_key_env"] or "", "")
     if not key:
         raise Fatal(f"env var {m['api_key_env']} not set")
+    # the output cap's parameter name: 'max_tokens' unless the provider requires another (OpenAI reasoning models:
+    # 'max_completion_tokens'); same cap value, so it is not part of settings_hash
     body = {"model": m["model"], "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": m["max_tokens"]}
+            m.get("max_tokens_param") or "max_tokens": m["max_tokens"]}
     if temperature is not None:
         body["temperature"] = temperature
     body.update((m.get("reasoning") or {}).get("request_params") or {})
@@ -150,8 +152,10 @@ def openai_chat(m, prompt, temperature):
     except urllib.error.HTTPError as e:
         msg = e.read().decode(errors="replace")[:2000]
         low = msg.lower()
-        if e.code == 400 and any(s in low for s in ("context length", "context_length", "maximum context",
-                                                     "too long", "max_tokens", "token limit")):
+        unsupported_param = "unsupported parameter" in low or "unsupported_parameter" in low
+        if e.code == 400 and not unsupported_param and any(s in low for s in ("context length", "context_length",
+                                                                              "maximum context", "too long", "max_tokens",
+                                                                              "token limit")):
             raise OverContext(msg)
         if e.code == 400 and "temperature" in low:
             raise Fatal("TEMPERATURE_UNSUPPORTED: " + msg)
