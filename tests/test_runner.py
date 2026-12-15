@@ -268,7 +268,7 @@ def test_unsupported_max_tokens_parameter_is_not_over_context(monkeypatch):
         R.openai_chat(_cfg(), "hi", 0)
 
 
-# ---------------------------------------------------------------- provider pinning (user decision 2026-12-16)
+# ---------------------------------------------------------------- provider pinning (user decision 2026-12-15)
 
 EXP = {"name": "Fireworks", "price_per_m": [0.3, 1.2, 0.06]}
 
@@ -307,7 +307,7 @@ def test_wrong_provider_is_retried_not_recorded_ok(monkeypatch, tmp_path):
 
 
 def test_right_provider_name_at_another_providers_rate_is_retried(monkeypatch, tmp_path):
-    """The router's provider field said Fireworks on calls billed at baseten's rate (2026-12-16)."""
+    """The router's provider field said Fireworks on calls billed at baseten's rate (2026-12-15)."""
     p = str(tmp_path / "raw.jsonl")
     m = _cfg(expected_provider=EXP, max_attempts=2)
     _router(monkeypatch, [("Fireworks", BT), ("Fireworks", BT)])

@@ -153,7 +153,7 @@ def provider_rate_check(exp, usage):
 def check_provider(m, o):
     """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is a retryable error,
     never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
-    listed rates: on 2026-12-16 the router's provider field said Fireworks on calls billed at baseten's rates."""
+    listed rates: on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates."""
     exp = m.get("expected_provider")
     if not exp:
         return None, None

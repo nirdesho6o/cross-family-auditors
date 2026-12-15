@@ -9,7 +9,7 @@
   "Gemini API free tier: concurrency 1; min_interval_s to be set from the user's AI Studio RPM; a daily-quota 429 stops that model's run cleanly (status quota_exhausted) and the next run resumes.",
   "2026-11-24: Adaption and Muse concurrency 2 (user approved 1-2). Gemini API RPM/RPD unknown: 1 request at a time, 5 s spacing, clean stop on daily-quota 429 (user rule).",
   "2026-12-15 (PREREG s11): six models added (OpenAI, Mistral, Nemotron pairs). Their responses go to results/extended/, never to results/raw*.jsonl.",
-  "2026-12-16 (user decision): HF-router models carry expected_provider; a response whose provider field or billed rate is not the pinned provider's is a retryable error (runner.check_provider). request_extra sends provider.allow_fallbacks=false (accepted by the router, effect not verifiable)."
+  "2026-12-15 (user decision): HF-router models carry expected_provider; a response whose provider field or billed rate is not the pinned provider's is a retryable error (runner.check_provider). request_extra sends provider.allow_fallbacks=false (accepted by the router, effect not verifiable)."
  ],
  "defaults": {
   "temperature": 0,
@@ -257,7 +257,7 @@
      2.1,
      0.07
     ],
-    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+    "source": "name as returned in the router's 'provider' field (2026-12-15); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
    },
    "request_extra": {
     "provider": {
@@ -311,7 +311,7 @@
      1.2,
      0.06
     ],
-    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+    "source": "name as returned in the router's 'provider' field (2026-12-15); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
    },
    "request_extra": {
     "provider": {
@@ -344,7 +344,7 @@
      0.075,
      0.4
     ],
-    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+    "source": "name as returned in the router's 'provider' field (2026-12-15); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
    },
    "request_extra": {
     "provider": {
