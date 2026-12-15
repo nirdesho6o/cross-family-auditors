@@ -8,7 +8,8 @@
   "Gemini rule (PREREG.md section 3): gemini-3.8-flash; if still 503 after retries through 23:59 IST 2026-11-25, gemini-3.5-flash. Chosen on availability only, before any results.",
   "Gemini API free tier: concurrency 1; min_interval_s to be set from the user's AI Studio RPM; a daily-quota 429 stops that model's run cleanly (status quota_exhausted) and the next run resumes.",
   "2026-11-24: Adaption and Muse concurrency 2 (user approved 1-2). Gemini API RPM/RPD unknown: 1 request at a time, 5 s spacing, clean stop on daily-quota 429 (user rule).",
-  "2026-12-15 (PREREG s11): six models added (OpenAI, Mistral, Nemotron pairs). Their responses go to results/extended/, never to results/raw*.jsonl."
+  "2026-12-15 (PREREG s11): six models added (OpenAI, Mistral, Nemotron pairs). Their responses go to results/extended/, never to results/raw*.jsonl.",
+  "2026-12-16 (user decision): HF-router models carry expected_provider; a response whose provider field or billed rate is not the pinned provider's is a retryable error (runner.check_provider). request_extra sends provider.allow_fallbacks=false (accepted by the router, effect not verifiable)."
  ],
  "defaults": {
   "temperature": 0,
@@ -248,7 +249,21 @@
     },
     "note": "Mistral docs: low|medium|high (default high); HF router metadata: high|none. 'high' to match mistral-small-2603. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
-   "concurrency": 2
+   "concurrency": 2,
+   "expected_provider": {
+    "name": "Mistral",
+    "price_per_m": [
+     0.7,
+     2.1,
+     0.07
+    ],
+    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+   },
+   "request_extra": {
+    "provider": {
+     "allow_fallbacks": false
+    }
+   }
   },
   {
    "name": "mistral-small-2603",
@@ -288,7 +303,21 @@
     },
     "note": "HF router metadata: high|medium|none (default high). Provider and precision differ from nemotron-3-super (PREREG s11). PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
-   "concurrency": 2
+   "concurrency": 2,
+   "expected_provider": {
+    "name": "Fireworks",
+    "price_per_m": [
+     0.3,
+     1.2,
+     0.06
+    ],
+    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+   },
+   "request_extra": {
+    "provider": {
+     "allow_fallbacks": false
+    }
+   }
   },
   {
    "name": "nemotron-3-super",
@@ -308,7 +337,20 @@
     },
     "note": "HF router metadata: medium|low|none (default medium). Provider and precision differ from nemotron-3-ultra (PREREG s11). PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
-   "concurrency": 2
+   "concurrency": 2,
+   "expected_provider": {
+    "name": "DeepInfra",
+    "price_per_m": [
+     0.075,
+     0.4
+    ],
+    "source": "name as returned in the router's 'provider' field (2026-12-16); prices USD per 1M tokens (input, output[, cache read]) from the HF router /v1/models listing 2026-12-15"
+   },
+   "request_extra": {
+    "provider": {
+     "allow_fallbacks": false
+    }
+   }
   }
  ]
 }

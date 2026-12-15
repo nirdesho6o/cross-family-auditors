@@ -266,3 +266,66 @@ def test_unsupported_max_tokens_parameter_is_not_over_context(monkeypatch):
     _fake_http(monkeypatch, seen, 400, {"error": {"message": "This model's maximum context length is 8192 tokens"}})
     with pytest.raises(R.OverContext):
         R.openai_chat(_cfg(), "hi", 0)
+
+
+# ---------------------------------------------------------------- provider pinning (user decision 2026-12-16)
+
+EXP = {"name": "Fireworks", "price_per_m": [0.3, 1.2, 0.06]}
+
+
+def _router(monkeypatch, responses):
+    """Fake HF router: returns the given (provider, cost) per call, in order; records request bodies."""
+    calls = []
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def fake_urlopen(req, timeout):
+        calls.append(json.loads(req.data))
+        prov, cost = responses[min(len(calls), len(responses)) - 1]
+        return Resp(json.dumps({"model": "v1", "provider": prov, "choices": [{"finish_reason": "stop", "message": {
+            "content": "VERDICT: FAIL"}}], "usage": {"prompt_tokens": 23, "completion_tokens": 16, "cost": cost}}).encode())
+    monkeypatch.setenv("FAKE_KEY_FOR_TEST", "k")
+    monkeypatch.setattr(R.urllib.request, "urlopen", fake_urlopen)
+    return calls
+
+
+FW, BT = 23 * 0.3e-6 + 16 * 1.2e-6, 23 * 0.6e-6 + 16 * 2.4e-6     # Fireworks / baseten rates for 23 + 16 tokens
+
+
+def test_wrong_provider_is_retried_not_recorded_ok(monkeypatch, tmp_path):
+    p = str(tmp_path / "raw.jsonl")
+    m = _cfg(expected_provider=EXP, request_extra={"provider": {"allow_fallbacks": False}}, max_attempts=3)
+    calls = _router(monkeypatch, [("Baseten", BT), ("Baseten", BT), ("Baseten", BT)])
+    R.run(["fake"], CASES[:1], {"fake": m}, None, p, nosleep, log=lambda *a: None)
+    assert [r["status"] for r in lines(p)] == ["error"] and "WRONG_PROVIDER" in lines(p)[0]["error"]
+    assert lines(p)[0]["retryable"] and len(calls) == 3 and calls[0]["provider"] == {"allow_fallbacks": False}
+    _router(monkeypatch, [("Baseten", BT), ("Fireworks", FW)])          # next run: wrong once, then right
+    R.run(["fake"], CASES[:1], {"fake": m}, None, p, nosleep, log=lambda *a: None)
+    r = lines(p)[-1]
+    assert [x["status"] for x in lines(p)] == ["error", "ok"] and r["served_provider"] == "Fireworks"
+    assert r["provider_rate_check"] is True and r["billed_cost"] == FW
+
+
+def test_right_provider_name_at_another_providers_rate_is_retried(monkeypatch, tmp_path):
+    """The router's provider field said Fireworks on calls billed at baseten's rate (2026-12-16)."""
+    p = str(tmp_path / "raw.jsonl")
+    m = _cfg(expected_provider=EXP, max_attempts=2)
+    _router(monkeypatch, [("Fireworks", BT), ("Fireworks", BT)])
+    R.run(["fake"], CASES[:1], {"fake": m}, None, p, nosleep, log=lambda *a: None)
+    assert [r["status"] for r in lines(p)] == ["error"] and "WRONG_PROVIDER_RATE" in lines(p)[0]["error"]
+
+
+def test_provider_rate_check_counts_cached_tokens():
+    u = {"prompt_tokens": 1000, "completion_tokens": 100, "prompt_tokens_details": {"cached_tokens": 800},
+         "cost": (200 * 0.3 + 800 * 0.06 + 100 * 1.2) / 1e6}
+    assert R.provider_rate_check(EXP, u) is True
+    assert R.provider_rate_check({"name": "X", "price_per_m": [0.3, 1.2]}, u) is None      # cache rate unknown
+    assert R.provider_rate_check(EXP, {**u, "cost": None}) is None
+
+
+def test_unpinned_models_unaffected(monkeypatch, tmp_path):
+    p = str(tmp_path / "raw.jsonl")
+    _router(monkeypatch, [("Whoever", 1.0)])
+    R.run(["fake"], CASES[:1], {"fake": _cfg()}, None, p, nosleep, log=lambda *a: None)
+    r = lines(p)[0]
+    assert r["status"] == "ok" and r["served_provider"] == "Whoever" and r["provider_rate_check"] is None

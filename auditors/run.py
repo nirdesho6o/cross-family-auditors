@@ -130,6 +130,43 @@ def split_inline_thought(text):
 DAILY_QUOTA = re.compile(r"per ?day|perday|requests_per_day|_per_day|daily", re.I)
 
 
+# ---------------------------------------------------------------- provider pinning (HF router)
+
+def provider_rate_check(exp, usage):
+    """True if the billed cost equals the pinned provider's listed rates (USD per 1M tokens: input, output,
+    cache read), False if it does not, None if it cannot be checked (no cost reported, or cached tokens without
+    a listed cache-read rate). Tolerance 1% (+1e-8): the router's providers differ by far more than that."""
+    if not usage or usage.get("cost") is None or exp.get("price_per_m") is None:
+        return None
+    pt, ct = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    if pt is None or ct is None:
+        return None
+    cached = ((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+    p_in, p_out = exp["price_per_m"][0], exp["price_per_m"][1]
+    p_cache = exp["price_per_m"][2] if len(exp["price_per_m"]) > 2 else None
+    if cached and p_cache is None:
+        return None
+    want = ((pt - cached) * p_in + cached * (p_cache or 0) + ct * p_out) / 1e6
+    return abs(usage["cost"] - want) <= 0.01 * want + 1e-8
+
+
+def check_provider(m, o):
+    """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is a retryable error,
+    never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
+    listed rates: on 2026-12-16 the router's provider field said Fireworks on calls billed at baseten's rates."""
+    exp = m.get("expected_provider")
+    if not exp:
+        return None, None
+    served = o.get("provider")
+    if served != exp["name"]:
+        raise Retryable(f"WRONG_PROVIDER: served by {served!r}, pinned {exp['name']!r}")
+    rate = provider_rate_check(exp, o.get("usage"))
+    if rate is False:
+        raise Retryable(f"WRONG_PROVIDER_RATE: billed {o['usage'].get('cost')} is not {exp['name']}'s listed rate "
+                        f"for usage {json.dumps({k: o['usage'].get(k) for k in ('prompt_tokens', 'completion_tokens')})}")
+    return served, rate
+
+
 # ---------------------------------------------------------------- adapters
 
 def openai_chat(m, prompt, temperature):
@@ -143,6 +180,7 @@ def openai_chat(m, prompt, temperature):
     if temperature is not None:
         body["temperature"] = temperature
     body.update((m.get("reasoning") or {}).get("request_params") or {})
+    body.update(m.get("request_extra") or {})       # e.g. router routing options; not part of settings_hash
     req = urllib.request.Request(m["base_url"].rstrip("/") + "/chat/completions",
                                  data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
@@ -166,6 +204,7 @@ def openai_chat(m, prompt, temperature):
         raise Fatal(f"HTTP {e.code}: {msg}")
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         raise Retryable(repr(e))
+    served, rate = check_provider(m, o)
     ch = (o.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
     reasoning = msg.get("reasoning_content") or msg.get("reasoning") or ""
@@ -174,7 +213,8 @@ def openai_chat(m, prompt, temperature):
     return {"text": text, "finish_reason": ch.get("finish_reason"),
             "usage": o.get("usage"), "model_version": o.get("model"),
             "reasoning_text": reasoning or thought or "",
-            "reasoning_source": "field" if reasoning else ("inline_thought_tag" if thought else None)}
+            "reasoning_source": "field" if reasoning else ("inline_thought_tag" if thought else None),
+            "served_provider": served if served is not None else o.get("provider"), "provider_rate_check": rate}
 
 
 ADAPTERS = {"openai_chat": openai_chat}
@@ -254,6 +294,9 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
                        reasoning_text=out.get("reasoning_text") or None,
                        reasoning_source=out.get("reasoning_source"),
                        reasoning_chars=len(out.get("reasoning_text") or ""))
+            if out.get("served_provider") is not None or m.get("expected_provider"):
+                rec.update(served_provider=out.get("served_provider"), provider_rate_check=out.get("provider_rate_check"),
+                           billed_cost=(out.get("usage") or {}).get("cost"))
             break
         except QuotaExhausted as e:
             rec.update(status="quota_exhausted", attempt=attempt, error=str(e)[:2000], parsed=None, retryable=True)
