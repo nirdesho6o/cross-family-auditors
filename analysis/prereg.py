@@ -159,6 +159,95 @@ def p1_decision(r, th, pilot=False):
     return "not supported", "CI excludes 0 but neither same-family pair exceeds the median cross-family phi"
 
 
+def p1_extended(ds, same_pairs, cross_pairs, th, invalid="error", cls="fail", pilot=False):
+    """P1-extended (PREREG s11 2026-12-15, pre-registered secondary): mean phi over the interpretable same-family
+    pairs minus mean phi over the interpretable cross-family pairs. 'Interpretable' = passes the saturation rule
+    (>= saturation_min_errors errors per model), decided on the full data and held fixed in the bootstrap (as P1).
+    Common cases: those every model in any listed pair answered. Same CI machinery and thresholds as P1."""
+    involved = sorted({x for p in list(same_pairs) + list(cross_pairs) for x in p})
+    n_before = int((ds.labels == cls).sum())
+    ds = ds.subset(ds.answered(involved))
+    d = _cls(ds, cls)
+    E = {m: d.errors(m, invalid) for m in involved}
+    th0 = {**th, "n_boot": 0}                     # pair-level CIs are in the exploratory every-pair table
+    same = [pair_result(ds, a, b, cls, th0, invalid, null=False) for a, b in same_pairs]
+    cross = [pair_result(ds, a, b, cls, th0, invalid, null=False) for a, b in cross_pairs]
+    s_int = [tuple(r["pair"]) for r in same if r["saturation_ok"] is True]
+    c_int = [tuple(r["pair"]) for r in cross if r["saturation_ok"] is True]
+
+    def make_stat(tally=None):
+        def stat(idx):
+            sp = [core.phi(E[a][idx], E[b][idx]) for a, b in s_int]
+            cp = [core.phi(E[a][idx], E[b][idx]) for a, b in c_int]
+            if tally is not None:
+                for pr, x in zip(c_int, cp):
+                    tally[pr] += not math.isfinite(x)
+            cpf = [x for x in cp if math.isfinite(x)]
+            if not sp or any(not math.isfinite(x) for x in sp) or not cpf:
+                return math.nan
+            return float(np.mean(sp) - np.mean(cpf))
+        return stat
+
+    allidx = np.arange(len(d.case_ids))
+    cphi = [r["phi"] for r in cross if tuple(r["pair"]) in set(c_int) and math.isfinite(r["phi"])]
+    res = {"class": cls, "invalid": invalid, "same_pairs": same, "cross_pairs": cross,
+           "same_interpretable": [list(p) for p in s_int], "n_cross_interpretable": len(c_int),
+           "n_same": len(same_pairs), "n_cross": len(cross_pairs), "models_in_comparison": involved,
+           "n_cases": len(allidx), "n_findings": int(len(np.unique(d.findings))),
+           "n_dropped_unanswered": n_before - len(allidx),
+           "mean_same": float(np.mean([r["phi"] for r in same if tuple(r["pair"]) in set(s_int)])) if s_int else math.nan,
+           "mean_cross": float(np.mean(cphi)) if cphi else math.nan,
+           "median_cross": float(statistics.median(cphi)) if cphi else math.nan,
+           "refute_point_threshold": th["p1_refute_point_threshold"]}
+    res["difference"] = make_stat()(allidx)
+    if th["n_boot"] and s_int and c_int:
+        tally = {pr: 0 for pr in c_int}
+        res["ci_findings"] = core.boot_ci(make_stat(tally), len(allidx), d.findings, th["n_boot"], th["seed"], "findings",
+                                          th.get("ci_method", "percentile"), jack_stat=make_stat())
+        res["cross_undefined_share"] = {f"{a} / {b}": n / th["n_boot"] for (a, b), n in tally.items() if n}
+        res["ci_cases"] = core.boot_ci(make_stat(), len(allidx), d.findings, th["n_boot"], th["seed"], "cases",
+                                       th.get("ci_method", "percentile"))
+    res["decision"], res["decision_reason"] = p1_extended_decision(res, th, pilot)
+    return res
+
+
+def p1_extended_decision(r, th, pilot=False):
+    """PREREG s11 2026-12-15, in its order: fewer than 3 interpretable same-family pairs -> inconclusive; point
+    estimate <= 0 or < threshold -> refuted; CI includes 0 -> inconclusive; CI excludes 0 and a strict majority of the
+    interpretable same-family pairs exceed the median interpretable cross-family phi -> supported; at least one but
+    not a strict majority -> partially supported; none -> not supported. No verdict in pilot mode."""
+    if pilot and th.get("pilot_no_verdicts", True):
+        return "no verdict (descriptive pilot)", "BFCL alone is a descriptive pilot (PREREG section 11)"
+    if th["saturation_min_errors"] is None:
+        return "threshold not set", "saturation_min_errors is not set"
+    n_int = len(r["same_interpretable"])
+    if n_int < 3:
+        return "inconclusive", f"fewer than 3 interpretable same-family pairs ({n_int})"
+    diff, t = r["difference"], th["p1_refute_point_threshold"]
+    if not math.isfinite(diff):
+        return "inconclusive", "difference undefined"
+    if diff <= 0:
+        return "refuted", "point estimate <= 0"
+    if t is None:
+        return "threshold not set", "p1_refute_point_threshold is not set"
+    if diff < t:
+        return "refuted", f"point estimate < {t}"
+    if "ci_findings" not in r:
+        return "threshold not set", "n_boot is not set (no CI)"
+    lo, hi = r["ci_findings"]["lo"], r["ci_findings"]["hi"]
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        return "inconclusive", "CI undefined"
+    if lo <= 0 <= hi:
+        return "inconclusive", f"CI includes 0 and point estimate >= {t}"
+    phi = {tuple(p["pair"]): p["phi"] for p in r["same_pairs"]}
+    above = sum(phi[tuple(p)] > r["median_cross"] for p in r["same_interpretable"])
+    if 2 * above > n_int:
+        return "supported", f"CI excludes 0 and {above} of {n_int} interpretable same-family pairs exceed the median"
+    if above >= 1:
+        return "partially supported", f"CI excludes 0 but only {above} of {n_int} interpretable same-family pairs exceed the median"
+    return "not supported", f"CI excludes 0 but none of {n_int} interpretable same-family pairs exceeds the median"
+
+
 def p2(ds, majority, th, invalid="error"):
     """P2: majority vote vs best single model vs independence-predicted majority (balanced accuracy).
     invalid='error' (primary): invalid = wrong vote. invalid='exclude': majority over valid votes, ties dropped."""

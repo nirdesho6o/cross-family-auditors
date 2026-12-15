@@ -20,6 +20,20 @@ FROZEN_TAG = "data-frozen-v1"   # annotated tag on the commit that added the man
 FROZEN_REF = "refs/tags/" + FROZEN_TAG
 FROZEN_COMMIT = "a486a685e0f639aced7242a77384f6c72d83b37d"
 FROZEN_MANIFEST_SHA256 = "ce1d25497d8e01be132cea6494fad35f7eabfa24ebe95469b624b19bc963f991"
+
+# PREREG s11 2026-12-15: the six added models' responses live in results/extended/ under their own manifest, frozen
+# by tag data-frozen-v2 and pinned here the same way once their last model call is made. Until then (None) every
+# real load that needs them is refused.
+ORIGINAL_MODELS = ["glm-5.2", "glm-5.3-flash", "qwen3.5-397b", "qwen3.8-27b", "deepseek-v4-flash", "gemini-3.5-flash",
+                   "gemma-4-31b-it", "muse-spark-1.3"]
+EXTENDED_MODELS = ["gpt-5.4", "gpt-5.4-mini", "mistral-large-4-0", "mistral-small-2603", "nemotron-3-ultra",
+                   "nemotron-3-super"]
+EXT_RESULTS = os.path.join(ROOT, "results", "extended")
+EXT_MANIFEST = os.path.join(EXT_RESULTS, "raw_manifest.json")
+FROZEN2_TAG = "data-frozen-v2"
+FROZEN2_REF = "refs/tags/" + FROZEN2_TAG
+FROZEN2_COMMIT = None                 # set when results/extended/raw_manifest.json is committed and tagged
+FROZEN2_MANIFEST_SHA256 = None
 ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
 ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
@@ -105,26 +119,39 @@ def raw_hashes(results_dir=None):
             for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl")))}
 
 
-def manifest_at_tag():
-    """Bytes of results/raw_manifest.json at the frozen commit. The tag is resolved by its full name
-    (refs/tags/data-frozen-v1, so a ref refs/data-frozen-v1 cannot shadow it) and must point to FROZEN_COMMIT;
-    the blob is read from that commit by SHA and must have FROZEN_MANIFEST_SHA256 (review-3)."""
+def _manifest_blob(ref, commit, sha, relpath):
+    """Bytes of a committed manifest at a pinned commit. The tag is resolved by its full name (so a ref outside
+    refs/tags/ cannot shadow it) and must point to the pinned commit; the blob is read from that commit by SHA and
+    must have the pinned sha256 (review-3)."""
     import hashlib
     import subprocess
     git = lambda *a: subprocess.run(["git", "-C", ROOT, *a], capture_output=True)
-    r = git("rev-parse", "--verify", "--quiet", FROZEN_REF + "^{commit}")
+    r = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
     got = r.stdout.decode().strip()
-    if r.returncode != 0 or got != FROZEN_COMMIT:
-        raise PermissionError(f"{FROZEN_REF} resolves to {got or 'nothing'}, not the pinned {FROZEN_COMMIT}")
-    r = git("show", f"{FROZEN_COMMIT}:results/raw_manifest.json")
+    if r.returncode != 0 or got != commit:
+        raise PermissionError(f"{ref} resolves to {got or 'nothing'}, not the pinned {commit}")
+    r = git("show", f"{commit}:{relpath}")
     if r.returncode != 0:
-        raise PermissionError(f"cannot read results/raw_manifest.json at {FROZEN_COMMIT}: {r.stderr.decode().strip()}")
-    if hashlib.sha256(r.stdout).hexdigest() != FROZEN_MANIFEST_SHA256:
-        raise PermissionError(f"results/raw_manifest.json at {FROZEN_COMMIT} does not have the pinned sha256")
+        raise PermissionError(f"cannot read {relpath} at {commit}: {r.stderr.decode().strip()}")
+    if hashlib.sha256(r.stdout).hexdigest() != sha:
+        raise PermissionError(f"{relpath} at {commit} does not have the pinned sha256")
     return r.stdout
 
 
-def check_raw_manifest(results_dir=None, manifest=None):
+def manifest_at_tag():
+    """results/raw_manifest.json at data-frozen-v1 (a486a685...), sha256 pinned."""
+    return _manifest_blob(FROZEN_REF, FROZEN_COMMIT, FROZEN_MANIFEST_SHA256, "results/raw_manifest.json")
+
+
+def manifest_at_tag_v2():
+    """results/extended/raw_manifest.json at data-frozen-v2, pinned the same way; refused until it is pinned."""
+    if FROZEN2_COMMIT is None or FROZEN2_MANIFEST_SHA256 is None:
+        raise PermissionError("the added models' responses are not frozen yet (data-frozen-v2 is not pinned in "
+                              "analysis/data.py)")
+    return _manifest_blob(FROZEN2_REF, FROZEN2_COMMIT, FROZEN2_MANIFEST_SHA256, "results/extended/raw_manifest.json")
+
+
+def check_raw_manifest(results_dir=None, manifest=None, blob_at_tag=None):
     """Refuse to analyse unless the manifest is byte-identical to its blob at the data-frozen tag (review-2 #2),
     every results/raw*.jsonl matches it, and it lists exactly the raw files present (none added, none missing).
     Returns the manifest's {file name: sha256}."""
@@ -133,8 +160,10 @@ def check_raw_manifest(results_dir=None, manifest=None):
         raise PermissionError(f"no raw-results manifest ({os.path.basename(manifest)}): commit it after the last model call")
     with open(manifest, "rb") as fh:
         blob = fh.read()
-    if blob != manifest_at_tag():
-        raise PermissionError(f"{os.path.basename(manifest)} differs from its blob at tag {FROZEN_TAG}")
+    tagged = (blob_at_tag or manifest_at_tag)()
+    if blob != tagged:
+        raise PermissionError(f"{os.path.basename(manifest)} differs from its blob at tag "
+                              f"{FROZEN2_TAG if blob_at_tag is manifest_at_tag_v2 else FROZEN_TAG}")
     want = json.loads(blob)["sha256"]
     got = raw_hashes(results_dir)
     bad = sorted(set(want) ^ set(got)) + sorted(k for k in set(want) & set(got) if want[k] != got[k])
@@ -169,11 +198,21 @@ def check_answerability_hash(path=None, meta=None):
         raise ValueError(f"{os.path.basename(path)} sha256 {got[:12]}… does not match the frozen {want[:12]}… in {os.path.basename(meta)}")
 
 
-def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None):
-    """Real dataset. Refused unless the approval file exists (see module docstring)."""
+def check_ext_manifest():
+    """The added models' manifest: results/extended/raw*.jsonl against results/extended/raw_manifest.json at
+    data-frozen-v2."""
+    return check_raw_manifest(EXT_RESULTS, EXT_MANIFEST, manifest_at_tag_v2)
+
+
+def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None, extended=False):
+    """Real dataset. Refused unless the approval file exists (see module docstring). The original models are read
+    from results/<raw> (data-frozen-v1). With extended=True the six added models (PREREG s11 2026-12-15) are read
+    from results/extended/<same file name> (data-frozen-v2) and merged in; each file is read only for its own
+    models."""
     if not os.path.exists(APPROVAL):
         raise PermissionError("real data not approved: create analysis/APPROVED_REAL_RUN after the analysis review")
     want = check_raw_manifest()
+    want_ext = check_ext_manifest() if extended else None
     import sys
     sys.path.insert(0, ROOT)
     from auditors.prompt import prompt_hash, render
@@ -181,7 +220,8 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     cfg = load_config()
     if max_tokens:
         cfg = {n: {**m, "max_tokens": max_tokens} for n, m in cfg.items()}
-    models = models or list(cfg)
+    models = models or list(ORIGINAL_MODELS)
+    assert set(models) <= set(ORIGINAL_MODELS), "the frozen results/ files hold the original models only"
     cases = [c for b in benchmarks for c in select_cases(b)]
     cases = [c for c in cases if c["label"] in ("pass", "fail")]
     check_answerability_hash()
@@ -197,8 +237,14 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     ids = [c["case_id"] for c in cases]
     raw = raw or os.path.join(RESULTS, "raw.jsonl")
     recs = read_raw_verified(raw, want)
-    v = verdicts_from_records(recs, models, ids, {c["case_id"]: prompt_hash(render(c)) for c in cases},
-                              {m: settings_hash(cfg[m]) for m in models}, replicate)
+    phash = {c["case_id"]: prompt_hash(render(c)) for c in cases}
+    if extended:
+        ext_recs = read_raw_verified(os.path.join(EXT_RESULTS, os.path.basename(raw)), want_ext, EXT_RESULTS)
+        ext_v = verdicts_from_records(ext_recs, EXTENDED_MODELS, ids, phash,
+                                      {m: settings_hash(cfg[m]) for m in EXTENDED_MODELS}, replicate)
+    v = verdicts_from_records(recs, models, ids, phash, {m: settings_hash(cfg[m]) for m in models}, replicate)
+    if extended:
+        v.update(ext_v)
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
                    v, {"source": "real", "raw": raw, "replicate": replicate},

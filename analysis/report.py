@@ -29,6 +29,28 @@ MAJORITY = ["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash", 
 SAME_PAIRS = [("glm-5.2", "glm-5.3-flash"), ("qwen3.5-397b", "qwen3.8-27b")]
 EXPLORATORY_PAIR = ("gemini-3.5-flash", "gemma-4-31b-it")
 ALWAYS_ON = ["gemini-3.5-flash", "gemma-4-31b-it", "muse-spark-1.3"]   # cannot toggle reasoning (config)
+# PREREG s11 2026-12-15: pre-registered secondaries over the 14 models
+MAJORITY7 = MAJORITY + ["gpt-5.4", "mistral-large-4-0"]
+EXCLUDED_PAIRS = [("gemini-3.5-flash", "gemma-4-31b-it")]   # stays exploratory; in neither P1-extended set
+
+
+def model_families():
+    """Model -> family from config/models.json (the same source the runner uses)."""
+    import sys
+    sys.path.insert(0, ROOT)
+    from auditors.run import load_config
+    return {n: m["family"] for n, m in load_config().items()}
+
+
+def extended_pair_sets(families=None):
+    """(same-family pairs, cross-family pairs) for P1-extended, exactly as PREREG s11 2026-12-15: same family = same
+    config family; cross = every other pair except the excluded gemini/gemma pair. Config order."""
+    fam = families or model_families()
+    pairs = list(itertools.combinations(fam, 2))
+    excl = {frozenset(p) for p in EXCLUDED_PAIRS}
+    same = [p for p in pairs if fam[p[0]] == fam[p[1]]]
+    cross = [p for p in pairs if fam[p[0]] != fam[p[1]] and frozenset(p) not in excl]
+    return same, cross
 
 
 def f(x, nd=3):
@@ -181,6 +203,30 @@ def p3_lines(p3, title, pilot):
             "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
             "| model | FAIL recall | FAIL errors | n valid |", "|---|---|---|---|"]
             + [f"| {m} | {f(v)} | {p3['errors'][m]} | {p3['n_valid'][m]} |" for m, v in p3["recall"].items()] + [""])
+
+
+def p1_extended_lines(r, title):
+    flag = " (§11 rule; changes §7, see the note at the top)" if changes_s7(r) else ""
+    out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}){flag}.", "",
+           f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models answered "
+           f"({r['n_dropped_unanswered']} dropped), {r['n_findings']} findings. Interpretable same-family pairs: "
+           f"{len(r['same_interpretable'])} of {r['n_same']}; interpretable cross-family pairs: {r['n_cross_interpretable']} "
+           f"of {r['n_cross']}. Difference = {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; "
+           f"case-level CI {fci(r.get('ci_cases'))}. Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])}; "
+           f"median cross = {f(r['median_cross'])}.", "",
+           "| same-family pair | n | errors a/b | phi | kappa | saturation | above median cross |", "|---|---|---|---|---|---|---|"]
+    for p in r["same_pairs"]:
+        sat = {True: "ok", False: "NOT interpretable", None: "threshold not set"}[p["saturation_ok"]]
+        above = (f"{p['phi'] > r['median_cross']}" if p["saturation_ok"] and math.isfinite(p["phi"])
+                 and math.isfinite(r["median_cross"]) else "n/a")
+        out.append(f"| {p['pair'][0]} / {p['pair'][1]} | {p['n_cases']} | {p['errors_a']}/{p['errors_b']} | {f(p['phi'])} | "
+                   f"{f(p['kappa'])} | {sat} | {above} |")
+    bad = [f"{p['pair'][0]} / {p['pair'][1]}" for p in r["cross_pairs"] if p["saturation_ok"] is not True]
+    out += ["", "Cross-family pairs not interpretable (left out of the cross mean and median): " + (", ".join(bad) or "none") + "."]
+    und = r.get("cross_undefined_share") or {}
+    if und:
+        out.append("Cross pairs undefined in findings-level resamples: " + ", ".join(f"{k} {v:.1%}" for k, v in und.items()) + ".")
+    return out + [""]
 
 
 def pair_kind(a, b):
@@ -347,6 +393,14 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     # 3
     L += ["## 3. Pre-registered secondaries", ""]
     L += p1_lines(P.p1(ans, SAME_PAIRS, MAJORITY, th, invalid="exclude", pilot=pilot), "P1 — invalid answers excluded")
+    ext = all(m in run1.verdicts for m in D.EXTENDED_MODELS)
+    if ext:
+        same_x, cross_x = extended_pair_sets()
+        for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+            L += p1_extended_lines(P.p1_extended(ans, same_x, cross_x, th, invalid=inv, pilot=pilot),
+                                   f"P1-extended (PREREG §11 2026-12-15) — FAIL class, answerable cases, {how}")
+    else:
+        L += ["P1-extended (PREREG §11 2026-12-15): not computed — the added models are not in this dataset.", ""]
 
     # 4
     L += ["## 4. P2 and P3", ""]
@@ -354,6 +408,13 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         L += p2_lines(P.p2(pass_class_population(ans), MAJORITY, th, invalid=inv), title, th, pilot)
     for inv, title in (("error", "P3 (primary: invalid = error)"), ("exclude", "P3 (secondary: invalid excluded)")):
         L += p3_lines(P.p3(ans, MAJORITY, th, invalid=inv), title, pilot)
+    if ext:
+        for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
+            L += p2_lines(P.p2(pass_class_population(ans), MAJORITY7, th, invalid=inv),
+                          f"P2, 7-model vote (pre-registered secondary, PREREG §11 2026-12-15), {how}", th, pilot)
+        for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+            L += p3_lines(P.p3(ans, MAJORITY7, th, invalid=inv),
+                          f"P3, 7-model vote (pre-registered secondary, PREREG §11 2026-12-15), {how}", pilot)
 
     # 5
     L += ["## 5. Exploratory (not pre-registered predictions)", ""]
@@ -435,8 +496,10 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
 def synthetic_inputs(seed=0):
     from analysis import synthetic as S
     planted = {SAME_PAIRS[0]: {"fail": 0.5}}
-    r1 = S.make(n_findings=16, cases_per_finding=3, fail_share=0.6, planted=planted, invalid_share=0.2, seed=seed, answerable_share=0.8)
-    r2 = S.make(planted=planted, invalid_share=0.2, seed=seed + 1, base=r1)   # same cases, fresh errors
+    models = D.ORIGINAL_MODELS + D.EXTENDED_MODELS        # all 14 models, so the s11 2026-12-15 sections are built
+    r1 = S.make(n_findings=16, cases_per_finding=3, fail_share=0.6, planted=planted, invalid_share=0.2, seed=seed,
+                answerable_share=0.8, models=models)
+    r2 = S.make(planted=planted, invalid_share=0.2, seed=seed + 1, base=r1, models=models)   # same cases, fresh errors
     capped = {"glm-5.2": {r1.case_ids[i]: "fail" for i, x in enumerate(r1.verdicts["glm-5.2"]) if x == "invalid"}}
     for d in (r1, r2):           # stands in for the BFCL pilot, so its PASS class is analysed as BFCL's is
         d.benchmark[:] = "bfcl"
@@ -460,8 +523,8 @@ def main():
         out = a.out or os.path.join(ROOT, "results", "analysis_report_SYNTHETIC.md")
         text = "> **SYNTHETIC DATA — planted answer: glm-5.2/glm-5.3-flash FAIL-class phi = 0.5, all else independent.**\n\n" + build(r1, r2, th, capped)
     else:
-        r1 = D.load_real(("bfcl",))
-        r2 = D.load_real(("bfcl",), raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2)
+        r1 = D.load_real(("bfcl",), extended=True)
+        r2 = D.load_real(("bfcl",), raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2, extended=True)
         capfile = os.path.join(ROOT, "results", "raw_cap32k.jsonl")
         c32 = D.load_real(("bfcl",), raw=capfile, max_tokens=32768, models=["glm-5.2", "glm-5.3-flash", "qwen3.5-397b"])
         capped = {m: {c: v for c, v in zip(c32.case_ids, c32.verdicts[m]) if v is not None} for m in c32.verdicts}

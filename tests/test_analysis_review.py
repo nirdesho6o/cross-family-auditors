@@ -556,7 +556,9 @@ def test_report_prints_p3_exclude_invalid_and_case_level_cis():
     RP.CI_NOTES.clear()
     assert "P3 (secondary: invalid excluded)" in text
     sec4 = text.split("## 4. P2 and P3")[1].split("## 5.")[0]
-    assert sec4.count("case-level CI") == 4 and sec4.count("Errors FAIL/PASS class per model") == 2
+    # 5-model vote P2 x2 and P3 x2, plus the 7-model vote (PREREG s11 2026-12-15) P2 x2 and P3 x2
+    assert sec4.count("case-level CI") == 8 and sec4.count("Errors FAIL/PASS class per model") == 4
+    assert sec4.count("7-model vote") == 4
 
 
 def test_empty_pass_class_gives_undefined_not_a_crash():
@@ -722,7 +724,7 @@ def test_p2_pass_side_bfcl_only_and_inclusive_version_exploratory(monkeypatch, t
         set(ds.subset(ds.labels == "pass").benchmark)) or real_p2(ds, maj, th, invalid))
     text = RP.build(r1, r2, _allow_confirmatory(monkeypatch, tmp_path, {**TH, "n_boot": 0}, r1), capped)
     RP.CI_NOTES.clear()
-    assert sum(c <= {"bfcl"} for c in calls) == 4                 # primary + secondary, with and without always-on
+    assert sum(c <= {"bfcl"} for c in calls) == 6                 # 5-vote x2, 7-vote x2 (s11 2026-12-15), without always-on x2
     assert sum("deepswe" in c for c in calls) == 2                # the inclusive exploratory version, both treatments
     sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
     assert "DeepSWE PASS cases included" not in sec4 and sec5.count("P2 with DeepSWE PASS cases included") == 2
@@ -832,7 +834,7 @@ def test_p2_and_pooled_headings_state_the_pass_side(monkeypatch, tmp_path):
     RP.CI_NOTES.clear()
     sec4, sec5 = text.split("## 4. P2 and P3")[1].split("## 5. Exploratory")
     p2_4 = [l for l in sec4.splitlines() if l.startswith("**P2")]
-    assert len(p2_4) == 2 and all("both classes; PASS side BFCL only;" in l for l in p2_4)
+    assert len(p2_4) == 4 and all("both classes; PASS side BFCL only;" in l for l in p2_4)   # 5- and 7-model votes
     incl = [l for l in sec5.splitlines() if "P2 with DeepSWE PASS cases included" in l]
     assert len(incl) == 2 and all("PASS side BFCL + DeepSWE" in l for l in incl)
     assert "**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error; PASS cases BFCL only**" in sec5
