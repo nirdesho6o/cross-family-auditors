@@ -111,6 +111,7 @@ For the majority-vote set, compute (a) the observed balanced accuracy of the maj
 - **Model coverage.** No Anthropic or OpenAI models. Several models are served through one provider (Adaption), so its serving quirks could affect several families at once.
 - **Reasoning.** "Reasoning on" doesn't mean the same amount of reasoning for every model.
 - **Sample size.** Small, with clustered cases; intervals will be wide.
+- **Shared serving (added 2026-12-15, with the §11 entry of that date).** Most models are served through one of two routes: Adaption (glm-5.2, glm-5.3-flash, qwen3.5-397b, qwen3.8-27b, deepseek-v4-flash) or the Hugging Face Inference Providers router (mistral-large-4-0, nemotron-3-ultra, nemotron-3-super): 8 of 14 models. A provider- or router-level fault (prompt handling, truncation, quantization, reasoning-parameter handling) can affect several families at once and look like correlated errors. The "No Anthropic or OpenAI models" point above predates that entry; OpenAI models are now included.
 
 ## 11. Deviations
 
