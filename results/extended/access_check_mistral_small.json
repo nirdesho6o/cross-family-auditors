@@ -1,0 +1,15 @@
+[
+ {
+  "model": "mistral-small-2603",
+  "model_id": "mistral-small-2603",
+  "family": "mistral",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "high"
+  },
+  "status": "ping_failed",
+  "error": "HTTP 402: {\"object\":\"error\",\"message\":\"You need a subscription to access this API.\",\"type\":\"billing_no_api_budget_configured\",\"param\":null,\"code\":\"2314\",\"raw_status_code\":402}"
+ }
+]

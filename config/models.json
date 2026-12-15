@@ -268,13 +268,14 @@
   {
    "name": "mistral-small-2603",
    "family": "mistral",
-   "provider": "mistral",
+   "provider": "openrouter:mistral",
    "api": "openai_chat",
-   "model": "mistral-small-2603",
-   "base_url": "https://api.mistral.ai/v1",
-   "api_key_env": "MISTRAL_API_KEY",
+   "model": "mistralai/mistral-small-2603",
+   "base_url": "https://openrouter.ai/api/v1",
+   "api_key_env": "OPENROUTER_API_KEY",
    "context_limit_documented": 262144,
-   "context_limit_source": "Mistral /v1/models max_context_length, 2026-12-15",
+   "context_limit_source": "OpenRouter /api/v1/models/mistralai/mistral-small-2603/endpoints (provider Mistral), 2026-12-15; same as Mistral /v1/models max_context_length",
+   "route_note": "PREREG s11 2026-12-15: Mistral API dropped (HTTP 402 billing_no_api_budget_configured); OpenRouter, provider pinned to Mistral (only endpoint listed for this model).",
    "role": "same-family pair 4 (small)",
    "reasoning": {
     "mode": "on_via_params",
@@ -283,7 +284,24 @@
     },
     "note": "Mistral docs: reasoning_effort high|none only; 'high' is the only reasoning-on value. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
-   "concurrency": 2
+   "concurrency": 2,
+   "expected_provider": {
+    "name": "Mistral",
+    "price_per_m": [
+     0.15,
+     0.6,
+     0.015
+    ],
+    "source": "name as returned in OpenRouter's 'provider' field (probe 2026-12-15); prices USD per 1M tokens (input, output, cache read) from OpenRouter's endpoints listing for mistralai/mistral-small-2603, 2026-12-15"
+   },
+   "request_extra": {
+    "provider": {
+     "only": [
+      "mistral"
+     ],
+     "allow_fallbacks": false
+    }
+   }
   },
   {
    "name": "nemotron-3-ultra",
