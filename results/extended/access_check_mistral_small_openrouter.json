@@ -1,0 +1,75 @@
+[
+ {
+  "model": "mistral-small-2603",
+  "model_id": "mistralai/mistral-small-2603",
+  "family": "mistral",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "high"
+  },
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "mistralai/mistral-small-2603",
+  "ping_usage": {
+   "prompt_tokens": 22,
+   "completion_tokens": 31,
+   "total_tokens": 53,
+   "cost": 2.19e-05,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 2.19e-05,
+    "upstream_inference_prompt_cost": 3.3e-06,
+    "upstream_inference_completions_cost": 1.86e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 27,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 27,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": "field",
+  "ping_reasoning_chars": 118,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8139,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 8139,
+     "completion_tokens": 1515,
+     "total_tokens": 9654,
+     "cost": 0.00212985,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.00212985,
+      "upstream_inference_prompt_cost": 0.00122085,
+      "upstream_inference_completions_cost": 0.000909
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 1398,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   }
+  }
+ }
+]

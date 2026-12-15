@@ -73,6 +73,30 @@
    "mistralai/mistral-large-4-0": 44
   }
  },
+ "mistral-small-2603": {
+  "settings_hash": "4c488c2c4080",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 0,
+  "temperature_dropped": 0,
+  "prompt_tokens": 82339,
+  "completion_tokens": 29884,
+  "reasoning_tokens_reported": 24704,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 2520,
+  "model_versions": {
+   "mistralai/mistral-small-2603": 44
+  }
+ },
  "nemotron-3-ultra": {
   "settings_hash": "0b8dbb89d0f3",
   "n_cases": 44,

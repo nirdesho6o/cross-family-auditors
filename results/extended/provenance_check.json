@@ -1,0 +1,32 @@
+{
+ "checked_at": "2026-12-15T13:16:49+00:00",
+ "not_stored": [
+  "literal request body",
+  "endpoint / base_url (provider)",
+  "request headers"
+ ],
+ "files": {
+  "raw.jsonl": {
+   "records": 264,
+   "status": {
+    "ok": 264
+   },
+   "param_mismatches": 0,
+   "verdict_checked": 264,
+   "verdict_mismatches": 0,
+   "param_detail": [],
+   "verdict_detail": []
+  },
+  "raw_rep2.jsonl": {
+   "records": 264,
+   "status": {
+    "ok": 264
+   },
+   "param_mismatches": 0,
+   "verdict_checked": 264,
+   "verdict_mismatches": 0,
+   "param_detail": [],
+   "verdict_detail": []
+  }
+ }
+}
