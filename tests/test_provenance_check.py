@@ -75,3 +75,39 @@ def test_temperature_exemption_needs_a_note():
     assert prov.param_mismatches({**GOOD, "temperature_sent": None, "temperature_note": "provider rejected temperature"},
                                  "raw.jsonl") == []
     assert prov.param_mismatches({**GOOD, "temperature_sent": None, "temperature_note": None}, "raw.jsonl")
+
+
+# ---------------------------------------------------------------- results/extended/ (PREREG s11 2026-12-15)
+
+SMALL = {**GOOD, "model": "mistral-small-2603", "model_id": "mistralai/mistral-small-2603",
+         "reasoning_request_params": {"reasoning_effort": "high"}, "served_provider": "Mistral",
+         "provider_rate_check": True}
+GPT = {**GOOD, "model": "gpt-5.4", "model_id": "gpt-5.4-2026-03-05", "temperature_sent": None,
+       "temperature_note": "provider rejected temperature; sent without it (provider default)"}
+
+
+def test_extended_good_records_pass():
+    assert prov.param_mismatches(SMALL, "raw.jsonl", extended=True) == []
+    assert prov.param_mismatches({**SMALL, "replicate": 2}, "raw_rep2.jsonl", extended=True) == []
+    assert prov.param_mismatches(GPT, "raw.jsonl", extended=True) == []          # unpinned: no provider fields
+
+
+def test_s11_ids_match_config():
+    assert {n: prov.CONFIG[n]["model"] for n in prov.S11_MODELS} == prov.S11_MODELS
+
+
+def test_extended_wrong_provider_or_unconfirmed_rate_caught():
+    for bad, want in (({"served_provider": "baseten"}, "served_provider"), ({"served_provider": None}, "served_provider"),
+                      ({"provider_rate_check": False}, "provider_rate_check"),
+                      ({"provider_rate_check": None}, "provider_rate_check")):
+        issues = prov.param_mismatches({**SMALL, **bad}, "raw.jsonl", extended=True)
+        assert any(want in i for i in issues), bad
+    # a non-ok record carries no provider fields and is not checked for them
+    assert prov.param_mismatches({**SMALL, "status": "error", "served_provider": None}, "raw.jsonl", extended=True) == []
+
+
+def test_models_only_in_their_own_directory():
+    assert any("not in PREREG s11" in i for i in prov.param_mismatches(GOOD, "raw.jsonl", extended=True))
+    assert any("not in PREREG §3" in i for i in prov.param_mismatches(GPT, "raw.jsonl"))
+    old_route = {**SMALL, "model_id": "mistral-small-2603"}                           # the dropped Mistral API ID
+    assert any("not in PREREG s11" in i for i in prov.param_mismatches(old_route, "raw.jsonl", extended=True))

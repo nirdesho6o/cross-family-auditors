@@ -17,7 +17,11 @@ config dict that builds the HTTP body (auditors/run.py openai_chat), and tempera
 value actually put in the body. The literal request body, the endpoint (base_url / provider) and the
 request headers are NOT stored.
 
-Usage: python3 scripts/check_run_provenance.py [--out results/provenance_check.json]
+With --dir results/extended (PREREG s11 2026-12-15): the six added models' records. There, only the s11 model IDs
+and slots are allowed (and they are refused in results/), and every ok record of a provider-pinned slot (config
+expected_provider) must name the pinned provider in served_provider and have provider_rate_check True.
+
+Usage: python3 scripts/check_run_provenance.py [--dir results|results/extended] [--out PATH]
 """
 import argparse
 import collections
@@ -43,6 +47,13 @@ PREREG_MODELS = {"glm-5.2", "glm-5.3-flash", "qwen3.5-397b", "qwen3.8-27b", "dee
                  "muse-spark-1.3", "gemini-3.8-flash", "gemini-3.5-flash", "gemma-4-31b-it"}
 GEMINI_FALLBACK_FROM = dt.datetime(2026, 11, 25, 18, 29, tzinfo=dt.timezone.utc)  # 23:59 IST Nov 25
 # §3: output cap 8,192; §11 2026-11-25 (c): the capped responses re-run at 32,768 in a separate file.
+# PREREG s11 2026-12-15 (added pairs) and its mistral-small-2603 OpenRouter route entry: slot -> the model ID sent.
+S11_MODELS = {"gpt-5.4": "gpt-5.4-2026-03-05", "gpt-5.4-mini": "gpt-5.4-mini-2026-03-17",
+              "mistral-large-4-0": "mistralai/Mistral-Large-4-1T-A52B:mistral",
+              "mistral-small-2603": "mistralai/mistral-small-2603",
+              "nemotron-3-ultra": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16:fireworks-ai",
+              "nemotron-3-super": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8:deepinfra"}
+EXT_DIR = os.path.join(ROOT, "results", "extended")
 CAP = {"raw.jsonl": 8192, "raw_rep2.jsonl": 8192, "raw_cap32k.jsonl": 32768}
 REPLICATE = {"raw.jsonl": 1, "raw_rep2.jsonl": 2, "raw_cap32k.jsonl": 1}
 
@@ -60,10 +71,13 @@ def turns_reasoning_off(params):
     return isinstance(params, str) and params.strip().lower() in OFF_VALUES
 
 
-def param_mismatches(r, fname, config=None):
+def param_mismatches(r, fname, config=None, extended=False):
     config = config or CONFIG
     out = []
-    if r["model_id"] not in PREREG_MODELS:
+    if extended:
+        if S11_MODELS.get(r["model"]) != r["model_id"]:
+            out.append(f"slot/model_id {r['model']!r}/{r['model_id']!r} not in PREREG s11 2026-12-15")
+    elif r["model_id"] not in PREREG_MODELS or r["model"] in S11_MODELS:
         out.append("model_id not in PREREG §3")
     slot = config.get(r["model"])
     if slot is None:
@@ -94,6 +108,12 @@ def param_mismatches(r, fname, config=None):
         t, note = r.get("temperature_sent"), r.get("temperature_note")
         if not (t == 0 or (t is None and note)):
             out.append(f"temperature_sent {t!r} (note {note!r})")
+        exp = (slot or {}).get("expected_provider")
+        if extended and exp:
+            if r.get("served_provider") != exp["name"]:
+                out.append(f"served_provider {r.get('served_provider')!r} != pinned {exp['name']!r}")
+            if r.get("provider_rate_check") is not True:
+                out.append(f"provider_rate_check {r.get('provider_rate_check')!r} (billed rate not confirmed)")
     return out
 
 
@@ -106,18 +126,22 @@ def reparse(r):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(ROOT, "results", "provenance_check.json"))
+    ap.add_argument("--dir", default=os.path.join(ROOT, "results"))
+    ap.add_argument("--out")
     a = ap.parse_args()
+    d = os.path.abspath(a.dir)
+    extended = d == os.path.abspath(EXT_DIR)
+    a.out = a.out or os.path.join(d, "provenance_check.json")
     report = {"checked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
               "not_stored": ["literal request body", "endpoint / base_url (provider)", "request headers"],
               "files": {}}
-    for path in sorted(glob.glob(os.path.join(ROOT, "results", "raw*.jsonl"))):
+    for path in sorted(glob.glob(os.path.join(d, "raw*.jsonl"))):
         fname = os.path.basename(path)
         recs = [json.loads(l) for l in open(path) if l.strip()]
         status = collections.Counter(r["status"] for r in recs)
         pm, vm = [], []
         for r in recs:
-            m = param_mismatches(r, fname)
+            m = param_mismatches(r, fname, extended=extended)
             if m:
                 pm.append({"model": r["model"], "case_id": r["case_id"], "status": r["status"], "issues": m})
             if r["status"] == "ok":
