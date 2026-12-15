@@ -7,7 +7,7 @@ neutral 'reply OK' instruction (no verdict asked), to read the real prompt token
 `usage`, compared with the documented limit minus max_tokens. Writes results/access_check.json.
 Nothing here is used as an auditor response.
 
-Usage: python3 -m scripts.check_access --benchmarks bfcl[,deepswe] [--models a,b]
+Usage: python3 -m scripts.check_access --benchmarks bfcl[,deepswe] [--models a,b] [--out PATH]
 """
 import argparse
 import json
@@ -26,6 +26,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--benchmarks", default="bfcl")
     ap.add_argument("--models")
+    ap.add_argument("--out", default=os.path.join(ROOT, "results", "access_check.json"))
     a = ap.parse_args()
     load_dotenv()
     cfg = load_config()
@@ -40,17 +41,30 @@ def main():
         m = cfg[n]  # the real run settings (reasoning ON, max_tokens 8192): also validates reasoning params
         row = {"model": n, "model_id": m["model"], "family": m["family"],
                "reasoning_mode": (m.get("reasoning") or {}).get("mode"),
-               "context_limit_documented": m.get("context_limit_documented"), "max_tokens_run": m["max_tokens"]}
+               "context_limit_documented": m.get("context_limit_documented"), "max_tokens_run": m["max_tokens"],
+               "reasoning_request_params": (m.get("reasoning") or {}).get("request_params")}
         try:
             check_runnable(m)
         except SystemExit as e:
             row["status"] = f"not_configured: {e}"; report.append(row); continue
         if not os.environ.get(m["api_key_env"] or ""):
             row["status"] = f"key_missing ({m['api_key_env']})"; report.append(row); continue
-        ad = ADAPTERS[m["api"]]
+        base = ADAPTERS[m["api"]]
+        temp = {"t": m["temperature"]}
+
+        def ad(m, prompt, _t):
+            """Same temperature fallback as the runner: if the provider rejects temperature, send none (recorded)."""
+            try:
+                return base(m, prompt, temp["t"])
+            except Fatal as e:
+                if str(e).startswith("TEMPERATURE_UNSUPPORTED") and temp["t"] is not None:
+                    temp["t"] = None
+                    row["temperature_note"] = "provider rejected temperature; sent without it (provider default)"
+                    return base(m, prompt, None)
+                raise
         try:
             o = ad(m, "Reply with only the word OK.", m["temperature"])
-            row.update(status="ok", ping_reply=o["text"][:40], model_version=o.get("model_version"),
+            row.update(status="ok", ping_reply=o["text"][:40], model_version=o.get("model_version"), ping_usage=o.get("usage"),
                        ping_finish_reason=o.get("finish_reason"),
                        ping_reasoning_tokens=reasoning_tokens(o.get("usage")),
                        ping_reasoning_tokens_inferred=inferred_reasoning_tokens(o.get("usage")),
@@ -69,14 +83,16 @@ def main():
                 pt = (o.get("usage") or {}).get("prompt_tokens")
                 lim = m.get("context_limit_documented")
                 fits = None if (pt is None or lim is None) else pt + m["max_tokens"] <= lim
-                row["probes"][b] = {"case_id": cid, "prompt_chars": len(probe), "prompt_tokens": pt, "fits": fits}
+                row["probes"][b] = {"case_id": cid, "prompt_chars": len(probe), "prompt_tokens": pt, "fits": fits,
+                                    "usage": o.get("usage")}
             except OverContext as e:
                 row["probes"][b] = {"case_id": cid, "prompt_chars": len(probe), "over_context": str(e)[:300], "fits": False}
             except (Fatal, Retryable, QuotaExhausted) as e:
                 row["probes"][b] = {"case_id": cid, "error": str(e)[:300]}
         report.append(row)
-    os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
-    json.dump(report, open(os.path.join(ROOT, "results", "access_check.json"), "w"), indent=1)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w") as fh:
+        json.dump(report, fh, indent=1)
     for r in report:
         print(f"{r['model']:15} {r['status'][:70]:70} reasoning={r.get('reasoning_mode')} version={r.get('model_version')} "
               f"reasoning_tokens={r.get('ping_reasoning_tokens')} {r.get('reasoning_check', '')} probes={r.get('probes')}")

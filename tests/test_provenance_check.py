@@ -34,7 +34,10 @@ def test_planted_verdict_mismatch_caught():
 # ---------------------------------------------------------------- review-2 #9: checks independent of the record
 
 def test_switchable_list_comes_from_config():
-    assert prov.SWITCHABLE == ["deepseek-v4-flash", "glm-5.2", "glm-5.3-flash", "qwen3.5-397b", "qwen3.8-27b"]
+    # the five original switchable models plus the six added by PREREG s11 2026-12-15
+    assert prov.SWITCHABLE == ["deepseek-v4-flash", "glm-5.2", "glm-5.3-flash", "gpt-5.4", "gpt-5.4-mini",
+                               "mistral-large-4-0", "mistral-small-2603", "nemotron-3-super", "nemotron-3-ultra",
+                               "qwen3.5-397b", "qwen3.8-27b"]
 
 
 def test_switchable_model_recorded_as_always_on_is_caught():

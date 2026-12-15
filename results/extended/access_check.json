@@ -1,0 +1,347 @@
+[
+ {
+  "model": "gpt-5.4",
+  "model_id": "gpt-5.4-2026-03-05",
+  "family": "openai",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": null,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "status": "ping_failed",
+  "error": "{\n  \"error\": {\n    \"message\": \"Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.\",\n    \"type\": \"invalid_request_error\",\n    \"param\": \"max_tokens\",\n    \"code\": \"unsupported_parameter\"\n  }\n}"
+ },
+ {
+  "model": "gpt-5.4-mini",
+  "model_id": "gpt-5.4-mini-2026-03-17",
+  "family": "openai",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": null,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "status": "ping_failed",
+  "error": "{\n  \"error\": {\n    \"message\": \"Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.\",\n    \"type\": \"invalid_request_error\",\n    \"param\": \"max_tokens\",\n    \"code\": \"unsupported_parameter\"\n  }\n}"
+ },
+ {
+  "model": "mistral-large-4-0",
+  "model_id": "mistralai/Mistral-Large-4-1T-A52B:mistral",
+  "family": "mistral",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 1048576,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "high"
+  },
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "mistralai/mistral-large-4-0",
+  "ping_usage": {
+   "prompt_tokens": 22,
+   "completion_tokens": 29,
+   "total_tokens": 51,
+   "cost": 7.63e-05,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 7.63e-05,
+    "upstream_inference_prompt_cost": 1.54e-05,
+    "upstream_inference_completions_cost": 6.09e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 25,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 25,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": "field",
+  "ping_reasoning_chars": 105,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8101,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 8101,
+     "completion_tokens": 4614,
+     "total_tokens": 12715,
+     "cost": 0.0153601,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.0153601,
+      "upstream_inference_prompt_cost": 0.0056707,
+      "upstream_inference_completions_cost": 0.0096894
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 4489,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   },
+   "deepswe": {
+    "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+    "prompt_chars": 52646,
+    "prompt_tokens": 11507,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 11507,
+     "completion_tokens": 8192,
+     "total_tokens": 19699,
+     "cost": 0.0252581,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.0252581,
+      "upstream_inference_prompt_cost": 0.0080549,
+      "upstream_inference_completions_cost": 0.0172032
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 8191,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   }
+  }
+ },
+ {
+  "model": "mistral-small-2603",
+  "model_id": "mistral-small-2603",
+  "family": "mistral",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "high"
+  },
+  "status": "ping_failed",
+  "error": "HTTP 402: {\"object\":\"error\",\"message\":\"You need a subscription to access this API.\",\"type\":\"billing_no_api_budget_configured\",\"param\":null,\"code\":\"2314\",\"raw_status_code\":402}"
+ },
+ {
+  "model": "nemotron-3-ultra",
+  "model_id": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16:fireworks-ai",
+  "family": "nvidia-nemotron",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "nvidia/nemotron-3-ultra-550b-a55b",
+  "ping_usage": {
+   "prompt_tokens": 23,
+   "completion_tokens": 16,
+   "total_tokens": 39,
+   "cost": 5.22e-05,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 5.22e-05,
+    "upstream_inference_prompt_cost": 1.38e-05,
+    "upstream_inference_completions_cost": 3.84e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 13,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 13,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": "field",
+  "ping_reasoning_chars": 51,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8140,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 8140,
+     "completion_tokens": 2616,
+     "total_tokens": 10756,
+     "cost": 0.0111624,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.0111624,
+      "upstream_inference_prompt_cost": 0.004884,
+      "upstream_inference_completions_cost": 0.0062784
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 2513,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   },
+   "deepswe": {
+    "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+    "prompt_chars": 52646,
+    "prompt_tokens": 12079,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 12079,
+     "completion_tokens": 4129,
+     "total_tokens": 16208,
+     "cost": 0.017157,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.017157,
+      "upstream_inference_prompt_cost": 0.0072474,
+      "upstream_inference_completions_cost": 0.0099096
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 3848,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   }
+  }
+ },
+ {
+  "model": "nemotron-3-super",
+  "model_id": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8:deepinfra",
+  "family": "nvidia-nemotron",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": 262144,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "status": "ok",
+  "ping_reply": "\n\nOK",
+  "model_version": "nvidia/nemotron-3-super-120b-a12b",
+  "ping_usage": {
+   "prompt_tokens": 23,
+   "completion_tokens": 54,
+   "total_tokens": 77,
+   "cost": 2.3325e-05,
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0,
+    "video_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": 2.3325e-05,
+    "upstream_inference_prompt_cost": 1.725e-06,
+    "upstream_inference_completions_cost": 2.16e-05
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 49,
+    "image_tokens": 0,
+    "audio_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 49,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": "field",
+  "ping_reasoning_chars": 205,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8140,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 8140,
+     "completion_tokens": 1316,
+     "total_tokens": 9456,
+     "cost": 0.0011369,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.0011369,
+      "upstream_inference_prompt_cost": 0.0006105,
+      "upstream_inference_completions_cost": 0.0005264
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 1169,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   },
+   "deepswe": {
+    "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+    "prompt_chars": 52646,
+    "prompt_tokens": 12079,
+    "fits": true,
+    "usage": {
+     "prompt_tokens": 12079,
+     "completion_tokens": 3785,
+     "total_tokens": 15864,
+     "cost": 0.002419925,
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": 0.002419925,
+      "upstream_inference_prompt_cost": 0.000905925,
+      "upstream_inference_completions_cost": 0.001514
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 3658,
+      "image_tokens": 0,
+      "audio_tokens": 0
+     }
+    }
+   }
+  }
+ }
+]

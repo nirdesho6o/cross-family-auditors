@@ -7,7 +7,8 @@
   "Rule (DESIGN.md section 9): reasoning ON wherever supported, max_tokens 8192, reasoning token counts recorded.",
   "Gemini rule (PREREG.md section 3): gemini-3.8-flash; if still 503 after retries through 23:59 IST 2026-11-25, gemini-3.5-flash. Chosen on availability only, before any results.",
   "Gemini API free tier: concurrency 1; min_interval_s to be set from the user's AI Studio RPM; a daily-quota 429 stops that model's run cleanly (status quota_exhausted) and the next run resumes.",
-  "2026-11-24: Adaption and Muse concurrency 2 (user approved 1-2). Gemini API RPM/RPD unknown: 1 request at a time, 5 s spacing, clean stop on daily-quota 429 (user rule)."
+  "2026-11-24: Adaption and Muse concurrency 2 (user approved 1-2). Gemini API RPM/RPD unknown: 1 request at a time, 5 s spacing, clean stop on daily-quota 429 (user rule).",
+  "2026-12-15 (PREREG s11): six models added (OpenAI, Mistral, Nemotron pairs). Their responses go to results/extended/, never to results/raw*.jsonl."
  ],
  "defaults": {
   "temperature": 0,
@@ -184,6 +185,128 @@
      "reasoning_effort": "medium"
     },
     "note": "Meta docs: Muse Spark always reasons; reasoning_effort 'none' returns HTTP 400"
+   },
+   "concurrency": 2
+  },
+  {
+   "name": "gpt-5.4",
+   "family": "openai",
+   "provider": "openai",
+   "api": "openai_chat",
+   "model": "gpt-5.4-2026-03-05",
+   "base_url": "https://api.openai.com/v1",
+   "api_key_env": "OPENAI_API_KEY",
+   "context_limit_documented": null,
+   "context_limit_source": "not returned by OpenAI /models; probe measures prompt size",
+   "role": "same-family pair 3 (large); 7-model vote",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "medium"
+    },
+    "note": "OpenAI docs: reasoning.effort none (default), low, medium, high, xhigh. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15) Chat Completions rejects max_tokens for these models (access check 2026-12-15): max_completion_tokens is sent, same cap."
+   },
+   "concurrency": 2,
+   "max_tokens_param": "max_completion_tokens"
+  },
+  {
+   "name": "gpt-5.4-mini",
+   "family": "openai",
+   "provider": "openai",
+   "api": "openai_chat",
+   "model": "gpt-5.4-mini-2026-03-17",
+   "base_url": "https://api.openai.com/v1",
+   "api_key_env": "OPENAI_API_KEY",
+   "context_limit_documented": null,
+   "context_limit_source": "not returned by OpenAI /models; probe measures prompt size",
+   "role": "same-family pair 3 (small)",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "medium"
+    },
+    "note": "OpenAI docs: reasoning.effort none (default), low, medium, high, xhigh. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15) Chat Completions rejects max_tokens for these models (access check 2026-12-15): max_completion_tokens is sent, same cap."
+   },
+   "concurrency": 2,
+   "max_tokens_param": "max_completion_tokens"
+  },
+  {
+   "name": "mistral-large-4-0",
+   "family": "mistral",
+   "provider": "hf-router:mistral",
+   "api": "openai_chat",
+   "model": "mistralai/Mistral-Large-4-1T-A52B:mistral",
+   "base_url": "https://router.huggingface.co/v1",
+   "api_key_env": "HF_TOKEN",
+   "context_limit_documented": 1048576,
+   "context_limit_source": "HF router /v1/models, provider mistral, 2026-12-15",
+   "role": "same-family pair 4 (large); 7-model vote",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "high"
+    },
+    "note": "Mistral docs: low|medium|high (default high); HF router metadata: high|none. 'high' to match mistral-small-2603. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
+   },
+   "concurrency": 2
+  },
+  {
+   "name": "mistral-small-2603",
+   "family": "mistral",
+   "provider": "mistral",
+   "api": "openai_chat",
+   "model": "mistral-small-2603",
+   "base_url": "https://api.mistral.ai/v1",
+   "api_key_env": "MISTRAL_API_KEY",
+   "context_limit_documented": 262144,
+   "context_limit_source": "Mistral /v1/models max_context_length, 2026-12-15",
+   "role": "same-family pair 4 (small)",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "high"
+    },
+    "note": "Mistral docs: reasoning_effort high|none only; 'high' is the only reasoning-on value. PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
+   },
+   "concurrency": 2
+  },
+  {
+   "name": "nemotron-3-ultra",
+   "family": "nvidia-nemotron",
+   "provider": "hf-router:fireworks-ai",
+   "api": "openai_chat",
+   "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16:fireworks-ai",
+   "base_url": "https://router.huggingface.co/v1",
+   "api_key_env": "HF_TOKEN",
+   "context_limit_documented": 262144,
+   "context_limit_source": "HF router /v1/models, provider fireworks-ai, 2026-12-15",
+   "role": "same-family pair 5 (large)",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "medium"
+    },
+    "note": "HF router metadata: high|medium|none (default high). Provider and precision differ from nemotron-3-super (PREREG s11). PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
+   },
+   "concurrency": 2
+  },
+  {
+   "name": "nemotron-3-super",
+   "family": "nvidia-nemotron",
+   "provider": "hf-router:deepinfra",
+   "api": "openai_chat",
+   "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8:deepinfra",
+   "base_url": "https://router.huggingface.co/v1",
+   "api_key_env": "HF_TOKEN",
+   "context_limit_documented": 262144,
+   "context_limit_source": "HF router /v1/models, provider deepinfra, 2026-12-15",
+   "role": "same-family pair 5 (small)",
+   "reasoning": {
+    "mode": "on_via_params",
+    "request_params": {
+     "reasoning_effort": "medium"
+    },
+    "note": "HF router metadata: medium|low|none (default medium). Provider and precision differ from nemotron-3-ultra (PREREG s11). PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
    "concurrency": 2
   }

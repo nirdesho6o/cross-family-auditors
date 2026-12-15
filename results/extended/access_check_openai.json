@@ -1,0 +1,160 @@
+[
+ {
+  "model": "gpt-5.4",
+  "model_id": "gpt-5.4-2026-03-05",
+  "family": "openai",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": null,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "temperature_note": "provider rejected temperature; sent without it (provider default)",
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "gpt-5.4-2026-03-05",
+  "ping_usage": {
+   "prompt_tokens": 13,
+   "completion_tokens": 17,
+   "total_tokens": 30,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "audio_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 7,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 7,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": null,
+  "ping_reasoning_chars": 0,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8038,
+    "fits": null,
+    "usage": {
+     "prompt_tokens": 8038,
+     "completion_tokens": 45,
+     "total_tokens": 8083,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 35,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    }
+   },
+   "deepswe": {
+    "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+    "prompt_chars": 52646,
+    "prompt_tokens": 11264,
+    "fits": null,
+    "usage": {
+     "prompt_tokens": 11264,
+     "completion_tokens": 33,
+     "total_tokens": 11297,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 23,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    }
+   }
+  }
+ },
+ {
+  "model": "gpt-5.4-mini",
+  "model_id": "gpt-5.4-mini-2026-03-17",
+  "family": "openai",
+  "reasoning_mode": "on_via_params",
+  "context_limit_documented": null,
+  "max_tokens_run": 8192,
+  "reasoning_request_params": {
+   "reasoning_effort": "medium"
+  },
+  "temperature_note": "provider rejected temperature; sent without it (provider default)",
+  "status": "ok",
+  "ping_reply": "OK",
+  "model_version": "gpt-5.4-mini-2026-03-17",
+  "ping_usage": {
+   "prompt_tokens": 13,
+   "completion_tokens": 16,
+   "total_tokens": 29,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "audio_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 6,
+    "audio_tokens": 0,
+    "accepted_prediction_tokens": 0,
+    "rejected_prediction_tokens": 0
+   }
+  },
+  "ping_finish_reason": "stop",
+  "ping_reasoning_tokens": 6,
+  "ping_reasoning_tokens_inferred": null,
+  "ping_reasoning_source": null,
+  "ping_reasoning_chars": 0,
+  "probes": {
+   "bfcl": {
+    "case_id": "cas_01M3X2YY9XF9S6YHGE0HQHVDPK",
+    "prompt_chars": 38107,
+    "prompt_tokens": 8038,
+    "fits": null,
+    "usage": {
+     "prompt_tokens": 8038,
+     "completion_tokens": 1725,
+     "total_tokens": 9763,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 1606,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    }
+   },
+   "deepswe": {
+    "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+    "prompt_chars": 52646,
+    "prompt_tokens": 11264,
+    "fits": null,
+    "usage": {
+     "prompt_tokens": 11264,
+     "completion_tokens": 76,
+     "total_tokens": 11340,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 66,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+     }
+    }
+   }
+  }
+ }
+]
