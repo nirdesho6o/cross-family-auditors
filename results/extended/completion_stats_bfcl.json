@@ -1,0 +1,126 @@
+{
+ "gpt-5.4": {
+  "settings_hash": "56596d87a879",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 44,
+  "temperature_dropped": 44,
+  "prompt_tokens": 80398,
+  "completion_tokens": 17233,
+  "reasoning_tokens_reported": 11818,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 1423,
+  "model_versions": {
+   "gpt-5.4-2026-03-05": 44
+  }
+ },
+ "gpt-5.4-mini": {
+  "settings_hash": "653c9b56ad21",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 43,
+  "invalid": 1,
+  "invalid_reasons": {
+   "no VERDICT line": 1
+  },
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 44,
+  "temperature_dropped": 44,
+  "prompt_tokens": 80398,
+  "completion_tokens": 24465,
+  "reasoning_tokens_reported": 20220,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 2614,
+  "model_versions": {
+   "gpt-5.4-mini-2026-03-17": 44
+  }
+ },
+ "mistral-large-4-0": {
+  "settings_hash": "b673a6fc5d9a",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 42,
+  "invalid": 2,
+  "invalid_reasons": {
+   "finish_reason=length (output truncated)": 2
+  },
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 0,
+  "temperature_dropped": 0,
+  "prompt_tokens": 81571,
+  "completion_tokens": 75521,
+  "reasoning_tokens_reported": 70944,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 8192,
+  "model_versions": {
+   "mistralai/mistral-large-4-0": 44
+  }
+ },
+ "nemotron-3-ultra": {
+  "settings_hash": "0b8dbb89d0f3",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 7,
+  "temperature_dropped": 0,
+  "prompt_tokens": 82383,
+  "completion_tokens": 39915,
+  "reasoning_tokens_reported": 35277,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 2507,
+  "model_versions": {
+   "nvidia/nemotron-3-ultra-550b-a55b": 44
+  }
+ },
+ "nemotron-3-super": {
+  "settings_hash": "6c4e8fb99b28",
+  "n_cases": 44,
+  "not_attempted": 0,
+  "ok": 44,
+  "valid": 44,
+  "invalid": 0,
+  "invalid_reasons": {},
+  "over_context": 0,
+  "error_pending": 0,
+  "quota_exhausted_pending": 0,
+  "error_records_logged": 0,
+  "ok_needing_retries": 3,
+  "temperature_dropped": 0,
+  "prompt_tokens": 82383,
+  "completion_tokens": 21359,
+  "reasoning_tokens_reported": 16634,
+  "reasoning_tokens_inferred": 0,
+  "responses_with_zero_or_null_reasoning": 0,
+  "max_completion_tokens": 1342,
+  "model_versions": {
+   "nvidia/nemotron-3-super-120b-a12b": 44
+  }
+ }
+}
