@@ -367,6 +367,9 @@ def per_model(ds, models, th=None, invalid="error"):
             "pass_recall": lambda idx: _rate(1 - e[idx][pas[idx]]),
         }
         r = {"n": int(ok.sum()), "n_fail": int((ok & fail).sum()), "n_pass": int((ok & pas).sum()),
+             "n_findings": int(len(np.unique(ds.findings[ok]))),           # report labels only (s11 2026-12-17)
+             "n_findings_fail": int(len(np.unique(ds.findings[ok & fail]))),
+             "n_findings_pass": int(len(np.unique(ds.findings[ok & pas]))),
              "invalid": int(sum(x == "invalid" for x in ds.verdicts[m]))}
         allidx = np.arange(len(e))
         for k, fn in stats.items():

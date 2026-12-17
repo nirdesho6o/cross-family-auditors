@@ -60,14 +60,21 @@ def f(x, nd=3):
 CI_NOTES = {}   # set by build(): in the pilot, a coverage note printed next to every CI
 
 
-def fci(c, kind="other"):
-    """kind 'phi': a findings-level CI for a phi (simulated coverage available); 'other': anything else."""
+def fci(c, kind="other", n=None, k=None):
+    """kind 'phi': a findings-level CI for a phi; 'other': anything else. n, k: the cases and findings the CI was
+    computed on. In the pilot (PREREG s11 2026-12-17) the simulated-coverage label goes only on a phi CI computed on
+    exactly the simulated design; every other CI is labelled as not simulated for its own design."""
     if not c:
         return "n/a"
     s = f"[{f(c['lo'])}, {f(c['hi'])}]"
     s += f" ({c['share_undefined']:.0%} undefined)" if c["share_undefined"] > 0 else ""
-    note = CI_NOTES.get(kind)
-    return s + (f" [{note}]" if note else "")
+    if not CI_NOTES:
+        return s
+    if n is None or k is None:
+        raise ValueError("a CI in the pilot report needs its design (n cases, k findings)")
+    note = (CI_NOTES["phi"] if kind == "phi" and (n, k) == CI_NOTES["design"]
+            else f"coverage not simulated for this design ({n} cases, {k} findings)")
+    return s + f" [{note}]"
 
 
 def _coverage_file_rows():
@@ -117,7 +124,9 @@ def pilot_ci_notes(method):
     phi = (f"sim. coverage {cov[0]:.0%}–{cov[-1]:.0%} at BFCL size ({method}{undef})" if cov
            else f"sim. coverage undefined at BFCL size ({method})" if rows
            else "coverage not simulated (run analysis/coverage_study.py)")
-    return {"phi": phi, "other": "coverage not simulated for this statistic"}
+    from analysis.coverage_study import bfcl_fail_cluster_sizes
+    sizes = bfcl_fail_cluster_sizes()
+    return {"phi": phi, "design": (sum(sizes), len(sizes))}   # the simulated design: cases, findings
 
 
 # ---------------------------------------------------------------- section 1 (no labels)
@@ -148,14 +157,15 @@ def changes_s7(r):
 
 
 def p1_lines(r, title):
+    nk = (r["n_cases"], r["n_findings"])
     flag = " (§11 rule; changes §7, see the note at the top)" if changes_s7(r) else ""
     out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}){flag}.", "",
            f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models in the comparison answered "
            f"({r['n_dropped_unanswered']} dropped as unanswered by at least one), {r['n_findings']} findings. Difference (mean same-family phi − mean cross-family phi) "
-           f"= {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; case-level CI {fci(r.get('ci_cases'))}. "
+           f"= {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'), n=nk[0], k=nk[1])}; case-level CI {fci(r.get('ci_cases'), n=nk[0], k=nk[1])}. "
            f"Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])} over {r['n_cross_defined']}/{r['n_cross']} defined pairs; "
            f"median cross = {f(r['median_cross'])}. Inclusive version (all cross pairs): difference "
-           f"{f(r['difference_inclusive'])}, CI {fci(r.get('ci_findings_inclusive'))}."]
+           f"{f(r['difference_inclusive'])}, CI {fci(r.get('ci_findings_inclusive'), n=nk[0], k=nk[1])}."]
     und = {k: v for k, v in (r.get("cross_undefined_share") or {}).items() if v > 0}
     out.append("Cross pairs undefined in findings-level resamples (left out of that resample's cross mean): "
                + (", ".join(f"{k} {v:.1%}" for k, v in und.items()) if und else "none") + "."
@@ -175,7 +185,8 @@ def pair_row(p, kind):
     null = f"{f(nl['mean'])} (band {f(nl['lo'])} to {f(nl['hi'])})" if nl else "n/a"
     sat = {True: "ok", False: "NOT interpretable", None: "threshold not set"}[p["saturation_ok"]]
     return (f"| {p['pair'][0]} / {p['pair'][1]} | {kind} | {p['n_cases']} | {p['errors_a']}/{p['errors_b']} | {f(p['phi'])} | "
-            f"{f(p['kappa'])} | {fci(p.get('ci_findings'), 'phi')} | {fci(p.get('ci_cases'))} | {null} | {sat} |")
+            f"{f(p['kappa'])} | {fci(p.get('ci_findings'), 'phi', p['n_cases'], p['n_findings'])} | "
+            f"{fci(p.get('ci_cases'), n=p['n_cases'], k=p['n_findings'])} | {null} | {sat} |")
 
 
 def _errs(e):
@@ -190,7 +201,8 @@ def p2_lines(p2, title, th, pilot, pass_scope="PASS side BFCL only"):
             f"{p2['n_dropped_missing']} dropped for missing responses, {p2['n_majority_ties_dropped']} ties dropped): "
             f"majority BA (a) = {f(p2['majority_ba'])}; best single (b) = {f(p2['best_single_ba'])} ({p2['best_single_model']}); "
             f"independence-predicted majority BA (c) = {f(p2['independent_majority_ba'])}. Observed gain a−b = {f(p2['observed_gain'])} "
-            f"(findings-level CI {fci(p2.get('ci_observed_gain'))}; case-level CI {fci(p2.get('ci_observed_gain_cases'))}); "
+            f"(findings-level CI {fci(p2.get('ci_observed_gain'), n=p2['n_cases'], k=p2['n_findings'])}; "
+            f"case-level CI {fci(p2.get('ci_observed_gain_cases'), n=p2['n_cases'], k=p2['n_findings'])}); "
             f"independence gain c−b = {f(p2['independent_gain'])}. {verdict}.", "",
             f"Errors FAIL/PASS class per model: {_errs(p2['errors'])}.", ""]
 
@@ -198,7 +210,8 @@ def p2_lines(p2, title, th, pilot, pass_scope="PASS side BFCL only"):
 def p3_lines(p3, title, pilot):
     return ([f"**{title}** (FAIL class, answerable; {p3['n_cases']} cases every model in it answered, {p3['n_dropped_unanswered']} dropped; "
             f"{p3['n_findings']} findings): glm-5.2 recall − median recall of the other majority models = {f(p3['margin'])} "
-            f"(findings-level CI {fci(p3.get('ci_findings'))}; case-level CI {fci(p3.get('ci_cases'))}). "
+            f"(findings-level CI {fci(p3.get('ci_findings'), n=p3['n_cases'], k=p3['n_findings'])}; "
+            f"case-level CI {fci(p3.get('ci_cases'), n=p3['n_cases'], k=p3['n_findings'])}). "
             + ("No verdict (descriptive pilot). " if pilot else f"Prediction holds: {p3['prediction_holds']}. ") +
             "If it holds, it is reported as a selection effect, not as evidence that GLM is a better auditor.", "",
             "| model | FAIL recall | FAIL errors | n valid |", "|---|---|---|---|"]
@@ -211,8 +224,9 @@ def p1_extended_lines(r, title):
            f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models answered "
            f"({r['n_dropped_unanswered']} dropped), {r['n_findings']} findings. Interpretable same-family pairs: "
            f"{len(r['same_interpretable'])} of {r['n_same']}; interpretable cross-family pairs: {r['n_cross_interpretable']} "
-           f"of {r['n_cross']}. Difference = {f(r['difference'])}, findings-level 95% CI {fci(r.get('ci_findings'))}; "
-           f"case-level CI {fci(r.get('ci_cases'))}. Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])}; "
+           f"of {r['n_cross']}. Difference = {f(r['difference'])}, findings-level 95% CI "
+           f"{fci(r.get('ci_findings'), n=r['n_cases'], k=r['n_findings'])}; "
+           f"case-level CI {fci(r.get('ci_cases'), n=r['n_cases'], k=r['n_findings'])}. Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])}; "
            f"median cross = {f(r['median_cross'])}.", "",
            "| same-family pair | n | errors a/b | phi | kappa | saturation | above median cross |", "|---|---|---|---|---|---|---|"]
     for p in r["same_pairs"]:
@@ -243,7 +257,8 @@ def per_model_lines(pm):
          "| model | n (FAIL/PASS) | accuracy | balanced acc. | FAIL recall | PASS recall | invalid |", "|---|---|---|---|---|---|---|"]
     for m, v in pm.items():
         L.append(f"| {m} | {v['n']} ({v['n_fail']}/{v['n_pass']}) | " + " | ".join(
-            f"{f(v[k])} {fci(v.get('ci_' + k))}" for k in ("accuracy", "balanced_accuracy", "fail_recall", "pass_recall"))
+            f"{f(v[k])} {fci(v.get('ci_' + k), n=v['n' + s], k=v['n_findings' + s])}" for k, s in
+            (("accuracy", ""), ("balanced_accuracy", ""), ("fail_recall", "_fail"), ("pass_recall", "_pass")))
             + f" | {v['invalid']} |")
     strata = sorted({st for v in pm.values() for st in v["strata"]})
     if strata:
@@ -427,10 +442,14 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += p1_both(run1, MAJORITY, th, "Exploratory — P1 on all scorable cases (not only answerable; PREREG §7 lists "
                  "all-vs-answerable as exploratory)", pilot)
     L += p1_both(ans, no_ds, th, "Exploratory — P1 excluding deepseek-v4-flash (PREREG §11, 2026-11-26)", pilot)
-    for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
-        L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), "Exploratory — P2 with DeepSWE PASS cases included "
-                      f"(PREREG §11 2026-11-27: the P2 above uses BFCL PASS cases only), {how}", th, pilot,
-                      pass_scope="PASS side BFCL + DeepSWE")
+    if not (run1.benchmark == "deepswe").any():    # PREREG s11 2026-12-17: the blocks would repeat the BFCL-only P2
+        L += ["**Exploratory — P2 with DeepSWE PASS cases included (PREREG §11 2026-11-27)**: identical to the "
+              "BFCL-only P2: no DeepSWE data loaded.", ""]
+    else:
+        for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
+            L += p2_lines(P.p2(ans, MAJORITY, th, invalid=inv), "Exploratory — P2 with DeepSWE PASS cases included "
+                          f"(PREREG §11 2026-11-27: the P2 above uses BFCL PASS cases only), {how}", th, pilot,
+                          pass_scope="PASS side BFCL + DeepSWE")
 
     L += per_model_lines(P.per_model(pass_class_population(ans), models, th))
     L += ["**Exploratory — pooled phi / kappa (both classes; DESIGN 7.4), answerable, invalid = error; PASS cases BFCL only**", "",
@@ -439,7 +458,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     for a, b in itertools.combinations(models, 2):
         r = P.pooled_pair(pp, a, b, th)
         L.append(f"| {a} / {b} | {pair_kind(a, b)} | {r['n_cases']} | {r['errors_a']}/{r['errors_b']} | {f(r['phi'])} | "
-                 f"{f(r['kappa'])} | {fci(r.get('ci_findings'))} |")
+                 f"{f(r['kappa'])} | {fci(r.get('ci_findings'), n=r['n_cases'], k=r['n_findings'])} |")
     L += [""]
 
     L += ["**Exploratory — every pair, FAIL class, answerable, invalid = error**", "",
@@ -467,7 +486,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         retest[m] = core.phi(e1, e2)
         c = core.boot_ci(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"],
                          "findings", th.get("ci_method", "percentile")) if th["n_boot"] else None
-        L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c, 'phi')} |")
+        L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | "
+                 f"{fci(c, 'phi', int(both.sum()), int(len(np.unique(f1.findings[both]))))} |")
     L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
     for a, b in [p for p in extended_pair_sets()[0] + [EXPLORATORY_PAIR] if p[0] in models and p[1] in models]:
         ph = core.phi(f1.errors(a), f1.errors(b))

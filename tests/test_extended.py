@@ -232,3 +232,52 @@ def test_every_table_pair_type_comes_from_the_p1_extended_family_map():
     ceiling = text.split("Same-family phi relative to the retest ceiling")[1].split("**")[0]
     for a, b in same + RP.EXCLUDED_PAIRS:
         assert f"- {a} / {b}: phi" in ceiling
+
+
+# ---------------------------------------------------------------- PREREG s11 2026-12-17: coverage label per CI design
+
+def test_fci_sim_label_only_on_phi_at_the_simulated_design(monkeypatch):
+    monkeypatch.setattr(RP, "CI_NOTES", {"phi": "SIMLABEL", "design": (19, 11)})
+    c = {"lo": 0.1, "hi": 0.5, "share_undefined": 0.0}
+    assert RP.fci(c, "phi", 19, 11).endswith("[SIMLABEL]")
+    assert RP.fci(c, "phi", 16, 10).endswith("[coverage not simulated for this design (16 cases, 10 findings)]")
+    assert RP.fci(c, "phi", 23, 12).endswith("[coverage not simulated for this design (23 cases, 12 findings)]")
+    assert RP.fci(c, "other", 19, 11).endswith("[coverage not simulated for this design (19 cases, 11 findings)]")
+    with pytest.raises(ValueError):
+        RP.fci(c, "phi")
+
+
+def test_report_sim_label_only_on_rows_with_the_simulated_design(monkeypatch):
+    """Built on synthetic data with the simulated design set to the synthetic FAIL class: the label appears only
+    in findings-CI cells of pair rows on that design; every other CI names its own design."""
+    r1, r2, capped = RP.synthetic_inputs()
+    a = r1.subset(r1.answerable & (r1.labels == "fail"))
+    design = (len(a.case_ids), len(np.unique(a.findings)))
+    monkeypatch.setattr(RP, "pilot_ci_notes", lambda method: {"phi": "SIMLABEL", "design": design})
+    text = RP.build(r1, r2, {**TH, "n_boot": 20}, capped)
+    RP.CI_NOTES.clear()
+    assert "coverage not simulated for this statistic" not in text
+    assert text.count("[SIMLABEL]") > 0
+    rows = re.findall(r"^\| [\w.\-]+ / [\w.\-]+ \| (?:same|cross|gemini/gemma|fail|pass) \| (\d+) \| [^|]*\| [^|]*\| [^|]*\| ([^|]*)\|",
+                      text, re.M)
+    assert rows
+    for n, cell in rows:
+        if "SIMLABEL" in cell:
+            assert int(n) == design[0], (n, cell)
+        else:
+            assert f"coverage not simulated for this design ({n} cases, " in cell, (n, cell)
+    for line in text.splitlines():                                   # any CI outside a pair row
+        if "SIMLABEL" in line:
+            assert line.startswith("| "), line
+
+
+def test_no_deepswe_loaded_p2_inclusive_block_is_one_line():
+    r1, r2, capped = RP.synthetic_inputs()
+    assert not (r1.benchmark == "deepswe").any()
+    text = RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.CI_NOTES.clear()
+    sec5 = text.split("## 5. Exploratory")[1]
+    hits = [l for l in sec5.splitlines() if "P2 with DeepSWE PASS cases included" in l]
+    assert hits == ["**Exploratory — P2 with DeepSWE PASS cases included (PREREG §11 2026-11-27)**: identical to the "
+                    "BFCL-only P2: no DeepSWE data loaded."]
+    assert "PASS side BFCL + DeepSWE" not in text
