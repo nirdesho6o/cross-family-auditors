@@ -1,0 +1,13 @@
+1. Mixing PASS and FAIL cases lumps two different mistakes—missing a flaw and falsely failing a good answer—into one bucket. Since most cases are FAIL, pooling them means correlation would partly just measure whether two models share the same bias toward saying PASS or FAIL, rather than shared blind spots. Staying within one class fixes that mix, though a model's guessing bias still sets its error rate inside the FAIL class, which is why point 3's baseline is also needed.
+
+
+2. Several cases come from the same finding, meaning they test the exact same grader flaw. That breaks the assumption that each case is an independent observation. Resampling single cases instead of whole findings pretends we have more independent data than we really do, making case-level confidence intervals artificially narrow and overconfident.
+
+
+3. The shuffled baseline scrambles one model's errors within the same class, keeping error rates fixed while breaking any real case-by-case link. If two models each miss 80% of flaws independently of each other, expected phi is still near 0, though small samples spread widely around it. Also, the highest phi two models can reach depends on their error rates—when rates are very different or near 0% or 100%, phi can't get close to 1, so 0.3 means something different at 80% error rates than at 30%. Together with small-sample spread, that is why the baseline uses each pair's actual error rates.
+
+
+4. If a case can't be solved from the instructions and submission alone—like needing hidden file-system state or outside facts—every model has to guess or trip on the missing info. These unanswerable cases can push all models toward the same wrong verdict, not just toward errors in general, which inflates error correlation for every pair, same family or not.
+
+
+5. Under the November 26 rule, P1 and P1-extended are refuted if mean same-family phi minus mean cross-family phi is 0 or less, or under 0.05 (originally §7 only refuted it below 0.05 if the CI included 0). A result is inconclusive if saturation fails—meaning either model in a same-family pair has fewer than 5 FAIL-class errors for P1, or fewer than 3 same-family pairs meet that per-model rule for P1-extended—or if the gap is at least 0.05 while the 95% CI still crosses 0. The BFCL pilot can't refute anything first because PREREG §6 declared it a no-verdict pilot before any data existed. Supporting that, simulations showed its 95% percentile intervals only cover the true value about 80% of the time with no real correlation and 89% at phi 0.5, so verdicts wait for BFCL plus DeepSWE.
