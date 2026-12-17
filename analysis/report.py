@@ -229,8 +229,13 @@ def p1_extended_lines(r, title):
     return out + [""]
 
 
-def pair_kind(a, b):
-    return "same" if (a, b) in SAME_PAIRS or (b, a) in SAME_PAIRS else ("gemini/gemma" if {a, b} == set(EXPLORATORY_PAIR) else "cross")
+def pair_kind(a, b, families=None):
+    """Pair type for the report's tables, from the same family map as P1-extended (config family; PREREG s11
+    2026-12-15, label fix s11 2026-12-17). The gemini/gemma pair keeps its own label."""
+    if {a, b} == set(EXPLORATORY_PAIR):
+        return "gemini/gemma"
+    fam = families or model_families()
+    return "same" if fam[a] == fam[b] else "cross"
 
 
 def per_model_lines(pm):
@@ -464,7 +469,7 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
                          "findings", th.get("ci_method", "percentile")) if th["n_boot"] else None
         L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | {fci(c, 'phi')} |")
     L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
-    for a, b in SAME_PAIRS + [EXPLORATORY_PAIR]:
+    for a, b in [p for p in extended_pair_sets()[0] + [EXPLORATORY_PAIR] if p[0] in models and p[1] in models]:
         ph = core.phi(f1.errors(a), f1.errors(b))
         ceil = math.sqrt(retest[a] * retest[b]) if retest[a] > 0 and retest[b] > 0 else math.nan
         L.append(f"- {a} / {b}: phi {f(ph)}, ceiling {f(ceil)}, ratio {f(ph / ceil if math.isfinite(ceil) and ceil else math.nan)}")

@@ -209,3 +209,26 @@ def test_extended_manifest_mismatch_refused(real_dirs, monkeypatch):
     monkeypatch.setattr(D, "manifest_at_tag_v2", lambda: b'{"sha256": {}}')
     with pytest.raises(PermissionError, match="differs from its blob at tag data-frozen-v2"):
         D.load_real(("bfcl",), extended=True)
+
+
+# ---------------------------------------------------------------- PREREG s11 2026-12-17: pair labels in every table
+
+def test_every_table_pair_type_comes_from_the_p1_extended_family_map():
+    """Every table row '| a / b | type |' in the report labels the pair as extended_pair_sets() does: same-family
+    -> 'same', the excluded gemini/gemma pair -> 'gemini/gemma', every other pair -> 'cross'. The three added
+    same-family pairs were labelled 'cross' in the exploratory tables of the v1 pilot report."""
+    r1, r2, capped = RP.synthetic_inputs()
+    text = RP.build(r1, r2, {**TH, "n_boot": 0}, capped)
+    RP.CI_NOTES.clear()
+    same, cross = RP.extended_pair_sets()
+    want = {**{frozenset(p): "same" for p in same}, **{frozenset(p): "cross" for p in cross},
+            **{frozenset(p): "gemini/gemma" for p in RP.EXCLUDED_PAIRS}}
+    rows = re.findall(r"^\| ([\w.\-]+) / ([\w.\-]+) \| (same|cross|gemini/gemma) \|", text, re.M)
+    assert len(rows) >= 2 * 91                                       # pooled + every-pair tables at least
+    bad = [(a, b, k) for a, b, k in rows if want[frozenset((a, b))] != k]
+    assert not bad, bad
+    for a, b in same[2:]:                                            # the s11 2026-12-15 pairs appear as 'same'
+        assert (a, b, "same") in rows
+    ceiling = text.split("Same-family phi relative to the retest ceiling")[1].split("**")[0]
+    for a, b in same + RP.EXCLUDED_PAIRS:
+        assert f"- {a} / {b}: phi" in ceiling
