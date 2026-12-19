@@ -22,7 +22,7 @@ import os
 
 import numpy as np
 
-from analysis import core, data as D, prereg as P
+from analysis import core, data as D, difficulty as DF, prereg as P
 
 ROOT = D.ROOT
 MAJORITY = ["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash", "muse-spark-1.3"]
@@ -515,7 +515,39 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
         L += p3_lines(P.p3(ans, no_on, th, invalid=inv),
                       f"Exploratory — P3 without the always-on models ({dropped}), {how}", pilot)
+    if not pilot:                                   # PREREG s11 2026-12-19: confirmatory stage only
+        L += difficulty_lines(run1, th)
     return "\n".join(L) + "\n"
+
+
+def difficulty_lines(run1, th, n_boot=None):
+    """PREREG s11 2026-12-19: exploratory difficulty-adjusted co-error analysis, (a) and (b)."""
+    title = ("**Exploratory — difficulty-adjusted co-error (PREREG §11 2026-12-19; no verdict), FAIL class, answerable, "
+             "BFCL + DeepSWE, invalid = error, P1-extended pairs**")
+    same, cross = extended_pair_sets()
+    models = list(model_families())
+    if not set(models) <= set(run1.verdicts):
+        return [title + ": not computed: " + ", ".join(sorted(set(models) - set(run1.verdicts))) + " not loaded.", ""]
+    if n_boot is None:                              # the s11 resample count; n_boot 0 (no CIs) as for every analysis
+        n_boot = DF.N_BOOT if th.get("n_boot") else 0
+    r = DF.difficulty_adjusted(run1, same, cross, models, th, n_boot=n_boot)
+    g = r["glmm"]
+    nk = dict(n=r["n_cases"], k=r["n_findings"])
+    L = [title, "", f"{r['n_cases']} cases, {r['n_findings']} findings; {r['n_rows']} (pair, case) rows over "
+         f"{r['n_same_pairs']} same-family and {r['n_cross_pairs']} cross-family pairs.", "",
+         f"(a) Mixed-effects logistic regression co_error ~ same_family_pair + (1 | case): b1 (log odds ratio, same vs "
+         f"cross) = {f(g['b1'])} (odds ratio {f(r['odds_ratio'])}), findings-level 95% CI {fci(r.get('ci_b1'), **nk)}; "
+         f"b0 = {f(g['b0'])}; case random-intercept SD s = {f(g['s'])}. Rows of one case are treated as independent given "
+         "the case intercept although pairs share models; each model's own error rate is not adjusted for.", "",
+         f"(b) Co-error rate within case-difficulty strata (difficulty = number of the other {len(models) - 2} models "
+         f"erring on the case): Mantel–Haenszel risk difference (same − cross) = {f(r['mh_difference'])}, "
+         f"findings-level 95% CI {fci(r.get('ci_mh_difference'), **nk)}.", "",
+         "| stratum (other models erring) | rows | cases | same-family rows | same co-error rate | cross-family rows | "
+         "cross co-error rate | difference |", "|---|---|---|---|---|---|---|---|"]
+    for s in r["strata"]:
+        L.append(f"| {s['stratum']} | {s['rows']} | {s['cases']} | {s['same_rows']} | {f(s['same_rate'])} | "
+                 f"{s['cross_rows']} | {f(s['cross_rate'])} | {f(s['difference'])} |")
+    return L + [""]
 
 
 def synthetic_inputs(seed=0):

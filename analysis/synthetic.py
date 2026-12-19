@@ -68,3 +68,22 @@ def make(n_findings=60, cases_per_finding=3, fail_share=0.6, rates=None, planted
                        np.where(np.arange(n) % 2 == 0, "correct-accepted-control", "correct-rejected"))
     return Dataset([f"c{i:04d}" for i in range(n)], labels, findings, answerable,
                    np.array(["synthetic"] * n), verdicts, {"source": "synthetic", "seed": seed}, stratum)
+
+
+def make_difficulty(families, n_findings=60, cases_per_finding=2, case_sd=1.5, family_sd=0.0, base=-1.5,
+                    model_offsets=None, seed=0, benchmark="bfcl"):
+    """FAIL-class cases with shared case difficulty (PREREG s11 2026-12-19 tests): model m errs on case c with
+    probability expit(base + offset_m + u_c + v_{family(m), c}), u_c ~ N(0, case_sd^2) shared by every model and
+    v ~ N(0, family_sd^2) shared within a family only. family_sd = 0: no family effect beyond case difficulty."""
+    rng = np.random.default_rng(seed)
+    n = n_findings * cases_per_finding
+    findings = np.repeat([f"f{i:03d}" for i in range(n_findings)], cases_per_finding)
+    u = rng.normal(0, case_sd, n)
+    v = {fam: rng.normal(0, family_sd, n) if family_sd else np.zeros(n) for fam in set(families.values())}
+    off = model_offsets or {}
+    verdicts = {}
+    for m, fam in families.items():
+        p = 1 / (1 + np.exp(-(base + off.get(m, 0.0) + u + v[fam])))
+        verdicts[m] = np.where(rng.random(n) < p, "pass", "fail").astype(object)     # FAIL class: 'pass' = error
+    return Dataset([f"d{i:04d}" for i in range(n)], np.array(["fail"] * n), findings, np.ones(n, bool),
+                   np.array([benchmark] * n), verdicts, {"source": "synthetic-difficulty", "seed": seed})
