@@ -531,7 +531,7 @@ def difficulty_lines(run1, th, n_boot=None):
     if n_boot is None:                              # the s11 resample count; n_boot 0 (no CIs) as for every analysis
         n_boot = DF.N_BOOT if th.get("n_boot") else 0
     r = DF.difficulty_adjusted(run1, same, cross, models, th, n_boot=n_boot)
-    g = r["glmm"]
+    g, ga = r["glmm"], r["glmm_rate_adjusted"]
     nk = dict(n=r["n_cases"], k=r["n_findings"])
     L = [title, "", f"{r['n_cases']} cases, {r['n_findings']} findings; {r['n_rows']} (pair, case) rows over "
          f"{r['n_same_pairs']} same-family and {r['n_cross_pairs']} cross-family pairs.", "",
@@ -539,6 +539,13 @@ def difficulty_lines(run1, th, n_boot=None):
          f"cross) = {f(g['b1'])} (odds ratio {f(r['odds_ratio'])}), findings-level 95% CI {fci(r.get('ci_b1'), **nk)}; "
          f"b0 = {f(g['b0'])}; case random-intercept SD s = {f(g['s'])}. Rows of one case are treated as independent given "
          "the case intercept although pairs share models; each model's own error rate is not adjusted for.", "",
+         f"(a, rate-adjusted; PREREG §11 2026-12-19, rate adjustment) adding the larger and the smaller of the two models' "
+         f"leave-this-case-out logit error rates as covariates: b1 = {f(ga['b1'])} (odds ratio "
+         f"{f(r['odds_ratio_rate_adjusted'])}), findings-level 95% CI {fci(r.get('ci_b1_rate_adjusted'), **nk)}; "
+         f"b0 = {f(ga['b0'])}, larger-rate coefficient = {f(ga['b_hi'])}, smaller-rate coefficient = {f(ga['b_lo'])}, "
+         f"s = {f(ga['s'])}. The rates are computed once on the analysed cases (not re-estimated per resample). On "
+         "synthetic data this removes only part of the inflation from a same-family pair of two high-error models "
+         "(tests/test_difficulty.py).", "",
          f"(b) Co-error rate within case-difficulty strata (difficulty = number of the other {len(models) - 2} models "
          f"erring on the case): Mantel–Haenszel risk difference (same − cross) = {f(r['mh_difference'])}, "
          f"findings-level 95% CI {fci(r.get('ci_mh_difference'), **nk)}.", "",
@@ -547,6 +554,18 @@ def difficulty_lines(run1, th, n_boot=None):
     for s in r["strata"]:
         L.append(f"| {s['stratum']} | {s['rows']} | {s['cases']} | {s['same_rows']} | {f(s['same_rate'])} | "
                  f"{s['cross_rows']} | {f(s['cross_rate'])} | {f(s['difference'])} |")
+    shown = [s for s in r["strata_joint"] if s["rows"]]
+    L += ["", f"(b, rate-adjusted; PREREG §11 2026-12-19, rate adjustment) within strata of difficulty × the pair's expected "
+          "co-error under independence (product of the two models' leave-this-case-out error rates; bins "
+          + ", ".join(DF.expected_label(i) for i in range(len(DF.EXPECTED_BINS))) + "): Mantel–Haenszel risk difference "
+          f"(same − cross) = {f(r['mh_difference_rate_adjusted'])}, findings-level 95% CI "
+          f"{fci(r.get('ci_mh_difference_rate_adjusted'), **nk)}. {len(shown)} of {len(r['strata_joint'])} strata hold "
+          "rows (the others are omitted below); only strata with both kinds of rows enter the summary.", "",
+          "| difficulty | expected co-error | rows | cases | same-family rows | same co-error rate | cross-family rows | "
+          "cross co-error rate | difference |", "|---|---|---|---|---|---|---|---|---|"]
+    for s in shown:
+        L.append(f"| {s['stratum'][0]} | {s['stratum'][1]} | {s['rows']} | {s['cases']} | {s['same_rows']} | "
+                 f"{f(s['same_rate'])} | {s['cross_rows']} | {f(s['cross_rate'])} | {f(s['difference'])} |")
     return L + [""]
 
 

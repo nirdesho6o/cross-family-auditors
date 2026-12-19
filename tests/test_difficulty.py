@@ -78,19 +78,20 @@ def test_quadrature_matches_numerical_integration(s):
         g = lambda u: (math.exp(ks * (b0 + b1 + u) - ns * np.logaddexp(0, b0 + b1 + u) + kx * (b0 + u)
                                 - nx * np.logaddexp(0, b0 + u)) * math.exp(-u * u / (2 * s * s)) / (s * math.sqrt(2 * math.pi)))
         exact += math.log(quad(g, -12 * s, 12 * s, limit=400, epsabs=0, epsrel=1e-11, points=[0])[0])
-    assert DF._negloglik([b0, b1, math.log(s)], C) == pytest.approx(-exact, rel=1e-8)
+    assert DF._negloglik([b0, b1, math.log(s)], DF.counts_design(C)) == pytest.approx(-exact, rel=1e-8)
 
 
 def test_mode_search_converges_where_plain_newton_oscillates():
     """From u = 0, undamped Newton ended at u = -45 for counts [5, 2, 85, 68] (b0 -2, s 1.5); the safeguarded
     search finds the root of the derivative for every case, extreme counts included."""
     C = np.array([[5, 2, 85, 68], [5, 0, 85, 0], [5, 5, 85, 85], [5, 1, 85, 3]], float)
+    D = DF.counts_design(C)
     for b0, b1, s in ((-2.0, 0.0, 1.5), (-2.0, 1.0, 20.0), (3.0, -2.0, 0.01)):
-        m = DF._mode(b0, b1, s * s, C)
-        _, g, _ = DF._case_loglik(b0, b1, m, C)
+        m = DF._mode(D, [b0, b1], s * s)
+        _, g, _ = D.loglik([b0, b1], m)
         d = g - m / (s * s)
         assert np.all(np.abs(d) < 1e-6 * (1 + np.abs(m) / (s * s)))           # root of the derivative, relative
-    assert DF._mode(-2.0, 0.0, 2.25, C)[0, 0] > 0                       # 68 of 85 co-errors: a hard case
+    assert DF._mode(D, [-2.0, 0.0], 2.25)[0, 0] > 0                       # 68 of 85 co-errors: a hard case
 
 
 def _glmm_counts(b0, b1, s, n_cases, seed, ns=5, nx=85):
@@ -191,6 +192,9 @@ def test_section_only_at_the_confirmatory_stage(monkeypatch, tmp_path):
     assert re.search(r"\(a\) Mixed-effects logistic regression .* b1 \(log odds ratio", sec5)
     assert len(re.findall(r"^\| (0|1|2–3|4–6|7–12) \| \d+ \|", sec5, re.M)) == 5
     assert re.search(r"b1 \(log odds ratio[^\n]*findings-level 95% CI \[", sec5)       # CIs with the s11 resamples
+    assert re.search(r"\(a, rate-adjusted; PREREG §11 2026-12-19, rate adjustment\)[^\n]*b1 = [-\d.]+ [^\n]*CI \[", sec5)
+    assert re.search(r"\(b, rate-adjusted; PREREG §11 2026-12-19, rate adjustment\)[^\n]*Mantel–Haenszel[^\n]*CI \[", sec5)
+    assert re.search(r"^\| (0|1|2–3|4–6|7–12) \| (<0.005|[\d.]+–[\d.]+|≥0.32) \| \d+ \|", sec5, re.M)
 
 
 def test_section_resamples_use_the_s11_count_and_none_when_n_boot_is_0(monkeypatch):
@@ -202,3 +206,89 @@ def test_section_resamples_use_the_s11_count_and_none_when_n_boot_is_0(monkeypat
         except (KeyError, TypeError):
             pass
     assert calls == [2000, 2000, 0]
+
+
+# ---------------------------------------------------------------- rate adjustment (PREREG s11 2026-12-19, rate adjustment)
+
+def _rate_entry():
+    entry = open(os.path.join(ROOT, "PREREG.md")).read()
+    return entry[entry.index("- **2026-12-19. Rate adjustment"):]
+
+
+def test_rate_spec_matches_prereg_s11():
+    e = _rate_entry()
+    assert ("[0, 0.005), [0.005, 0.01), [0.01, 0.02), [0.02, 0.04), [0.04, 0.08), [0.08, 0.16), [0.16, 0.32), [0.32, 1]"
+            in e)
+    assert DF.EXPECTED_BINS == [(0, .005), (.005, .01), (.01, .02), (.02, .04), (.04, .08), (.08, .16), (.16, .32), (.32, 1)]
+    assert "logit((k_m − e_mc + 0.5) / n)" in e and DF.RATE_CONTINUITY == 0.5
+    assert [DF.expected_of(x) for x in (0, .0049, .005, .3199, .32, 1.0)] == [0, 0, 1, 6, 7, 7]
+    with pytest.raises(ValueError):
+        DF.expected_of(1.01)
+
+
+def test_leave_one_out_rates_by_hand():
+    e = np.array([1.0, 0, 0, 1, 0])                           # k = 2, n = 5
+    raw, lg = DF.leave_one_out_rates(e)
+    assert list(raw) == [1 / 4, 2 / 4, 2 / 4, 1 / 4, 2 / 4]
+    p = np.array([1.5, 2.5, 2.5, 1.5, 2.5]) / 5
+    assert np.allclose(lg, np.log(p / (1 - p)))
+    assert np.isfinite(DF.leave_one_out_rates(np.zeros(4))[1]).all()     # no errors: finite with the correction
+
+
+def test_rate_covariates_of_a_pair_leave_its_case_out():
+    ds, err = _tiny()
+    _, _, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
+    k = SAME.index(("gpt-5.4", "gpt-5.4-mini"))
+    sel = slice(3 * k, 3 * k + 3)
+    ra, la = DF.leave_one_out_rates(np.array(err["gpt-5.4"], float))         # errors [1, 1, 0]
+    rb, lb = DF.leave_one_out_rates(np.array(err["gpt-5.4-mini"], float))    # errors [1, 0, 0]
+    assert list(ra) == [0.5, 0.5, 1.0] and list(rb) == [0.0, 0.5, 0.5]
+    assert np.allclose(rows["x_hi"][sel], np.maximum(la, lb)) and np.allclose(rows["x_lo"][sel], np.minimum(la, lb))
+    assert np.allclose(rows["expected"][sel], ra * rb)
+
+
+def test_analytic_gradient_matches_finite_differences():
+    from scipy.optimize import approx_fprime
+    ds = S.make_difficulty(FAM, n_findings=15, model_offsets={"glm-5.2": 1.0}, seed=5)
+    _, ids, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
+    D = DF.blocks_design(DF.rate_blocks(rows, len(ids)))
+    th = np.array([-1.5, 0.3, 0.7, 0.9, 0.2])
+    f, g = DF._negloglik(th, D, True)
+    assert f == DF._negloglik(th, D)
+    assert np.allclose(g, approx_fprime(th, lambda t: DF._negloglik(t, D), 1e-6), rtol=1e-4, atol=1e-3)
+
+
+def test_rate_adjusted_fit_equals_nelder_mead_optimum():
+    ds = S.make_difficulty(FAM, n_findings=25, model_offsets={"glm-5.2": 1.5, "glm-5.3-flash": 1.5}, seed=6)
+    _, ids, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
+    D = DF.blocks_design(DF.rate_blocks(rows, len(ids)))
+    fit = DF.fit_glmm_rate_adjusted(D)
+    beta, s, ll = DF._fit(D, "Nelder-Mead")
+    assert fit["converged"] and fit["loglik"] == pytest.approx(ll, abs=1e-5)
+    assert [fit[k] for k in ("b0", "b1", "b_hi", "b_lo")] == pytest.approx(list(beta), abs=1e-3)
+
+
+def test_pooled_rows_give_the_unpooled_likelihood():
+    ds = S.make_difficulty(FAM, n_findings=10, seed=8)
+    _, ids, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
+    X = np.column_stack([np.ones(len(rows["co"])), rows["same"], rows["x_hi"], rows["x_lo"]])
+    D1 = DF.Design(X, np.ones(len(X)), rows["co"], rows["case"], len(ids))
+    D2 = DF.blocks_design(DF.rate_blocks(rows, len(ids)))
+    assert len(D2.n) < len(D1.n)
+    th = [-2.0, 0.4, 0.5, 0.6, 0.1]
+    assert DF._negloglik(th, D1) == pytest.approx(DF._negloglik(th, D2), rel=1e-12)
+
+
+def test_high_error_same_family_pair_without_family_effect():
+    """The case the 2026-12-19 entry named: a same-family pair of two high-error models (glm-5.2, glm-5.3-flash at
+    +2.5 on the logit scale), shared case difficulty, no family effect. Unadjusted, both estimates are inflated with
+    CIs above 0; rate-adjusted, both are near 0 with CIs covering 0."""
+    ds = S.make_difficulty(FAM, n_findings=80, case_sd=2.0, base=-2.0,
+                           model_offsets={"glm-5.2": 2.5, "glm-5.3-flash": 2.5}, seed=51)
+    r = DF.difficulty_adjusted(ds, SAME, CROSS, MODELS, TH, n_boot=60)
+    assert r["glmm"]["b1"] > 0.3 and r["ci_b1"]["lo"] > 0                          # the inflation
+    assert r["mh_difference"] > 0.02 and r["ci_mh_difference"]["lo"] > 0
+    a, ca = r["glmm_rate_adjusted"]["b1"], r["ci_b1_rate_adjusted"]
+    assert abs(a) < 0.3 and ca["lo"] < 0 < ca["hi"] and ca["share_undefined"] == 0
+    m, cm = r["mh_difference_rate_adjusted"], r["ci_mh_difference_rate_adjusted"]
+    assert abs(m) < 0.02 and cm["lo"] < 0 < cm["hi"]
