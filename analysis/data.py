@@ -49,13 +49,16 @@ class Dataset:
     verdicts: dict            # model -> np.ndarray of 'pass'/'fail'/'invalid'/None (None = no response)
     meta: dict = field(default_factory=dict)
     stratum: np.ndarray = None  # stratum per case (cases.jsonl), e.g. 'correct-accepted-control'; None if unknown
+    answer_label: np.ndarray = None  # final answerability label per case ('yes'/'borderline'/'no'), None = unlabelled;
+    #                                  the whole array None if the source records none (synthetic data)
 
     def subset(self, mask):
         mask = np.asarray(mask, bool)
         return Dataset([c for c, k in zip(self.case_ids, mask) if k], self.labels[mask], self.findings[mask],
                        self.answerable[mask], self.benchmark[mask],
                        {m: v[mask] for m, v in self.verdicts.items()}, dict(self.meta),
-                       None if self.stratum is None else self.stratum[mask])
+                       None if self.stratum is None else self.stratum[mask],
+                       None if self.answer_label is None else self.answer_label[mask])
 
     def answered(self, models):
         """Cases where every given model has a response (ok record; invalid counts as answered)."""
@@ -82,7 +85,7 @@ class Dataset:
         for c, x in subs.items():
             v[pos[c]] = x
         return Dataset(self.case_ids, self.labels, self.findings, self.answerable, self.benchmark,
-                       {**self.verdicts, model: v}, dict(self.meta), self.stratum)
+                       {**self.verdicts, model: v}, dict(self.meta), self.stratum, self.answer_label)
 
 
 def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1):
@@ -248,4 +251,4 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
                    v, {"source": "real", "raw": raw, "replicate": replicate},
-                   np.array([c["stratum"] for c in cases]))
+                   np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object))

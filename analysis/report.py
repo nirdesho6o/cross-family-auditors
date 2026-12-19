@@ -345,6 +345,22 @@ def is_pilot(ds):
 
 
 CONFIRMATORY_COVERAGE_LABEL = "bfcl_deepswe_real"
+ANSWERABILITY_LABELS = {"yes", "borderline", "no"}   # data/answerability_final.jsonl final_label values
+
+
+def loaded_benchmarks(ds):
+    """Benchmarks with at least one case answered by every loaded model (PREREG s11 2026-12-19, confirmatory path):
+    cases whose responses are not in the loaded raw files do not count as loaded."""
+    done = ds.answered(list(ds.verdicts)) if ds.verdicts else np.zeros(len(ds.case_ids), bool)
+    return set(ds.benchmark[done])
+
+
+def stage(ds):
+    """'confirmatory' only when BFCL and DeepSWE are both loaded and every loaded case has an answerability label
+    (PREREG s11 2026-12-19, confirmatory path); anything else, BFCL alone included, is 'pilot'. A confirmatory build
+    still passes is_pilot and confirmatory_gate (coverage / BCa rule); the manifests are checked by D.load_real."""
+    labelled = ds.answer_label is not None and all(x in ANSWERABILITY_LABELS for x in ds.answer_label)
+    return "confirmatory" if CONFIRMATORY_BENCHMARKS <= loaded_benchmarks(ds) and labelled else "pilot"
 
 
 def fail_cluster_sizes(ds):
@@ -588,6 +604,7 @@ def main():
     g.add_argument("--synthetic", action="store_true")
     g.add_argument("--real", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--benchmarks", default="bfcl", help="--real: comma-separated benchmarks to load (bfcl,deepswe)")
     a = ap.parse_args()
     th = json.load(open(os.path.join(ROOT, "analysis", "thresholds.json")))
     if a.synthetic:
@@ -599,13 +616,14 @@ def main():
         out = a.out or os.path.join(ROOT, "results", "analysis_report_SYNTHETIC.md")
         text = "> **SYNTHETIC DATA — planted answer: glm-5.2/glm-5.3-flash FAIL-class phi = 0.5, all else independent.**\n\n" + build(r1, r2, th, capped)
     else:
-        r1 = D.load_real(("bfcl",), extended=True)
-        r2 = D.load_real(("bfcl",), raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2, extended=True)
+        bms = tuple(b.strip() for b in a.benchmarks.split(",") if b.strip())
+        r1 = D.load_real(bms, extended=True)
+        r2 = D.load_real(bms, raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2, extended=True)
         capfile = os.path.join(ROOT, "results", "raw_cap32k.jsonl")
         c32 = D.load_real(("bfcl",), raw=capfile, max_tokens=32768, models=["glm-5.2", "glm-5.3-flash", "qwen3.5-397b"])
         capped = {m: {c: v for c, v in zip(c32.case_ids, c32.verdicts[m]) if v is not None} for m in c32.verdicts}
         out = a.out or os.path.join(ROOT, "results", "analysis_report.md")
-        text = build(r1, r2, th, capped)
+        text = build(r1, r2, th, capped, pilot=stage(r1) == "pilot")      # PREREG s11 2026-12-19, confirmatory path
     open(out, "w").write(text)
     print(out)
 
