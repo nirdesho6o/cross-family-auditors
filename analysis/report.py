@@ -324,6 +324,9 @@ def larger_sizes_coverage():
 
 
 CONFIRMATORY_BENCHMARKS = {"bfcl", "deepswe"}
+# PREREG s11 2026-12-20: measured null bias of the rate-adjusted mixed model's b1 on synthetic data (20 seeds, no family
+# effect): mean, min, max; checked against the simulation by tests/test_difficulty.py (slow)
+RATE_ADJUSTED_B1_NULL_BIAS = (0.05, -0.11, 0.2)
 PASS_CLASS_BENCHMARKS = {"bfcl"}   # DESIGN 7.4: DeepSWE PASS class is not analysed (4 cases)
 
 
@@ -549,19 +552,22 @@ def difficulty_lines(run1, th, n_boot=None):
     r = DF.difficulty_adjusted(run1, same, cross, models, th, n_boot=n_boot)
     g, ga = r["glmm"], r["glmm_rate_adjusted"]
     nk = dict(n=r["n_cases"], k=r["n_findings"])
-    L = [title, "", f"{r['n_cases']} cases, {r['n_findings']} findings; {r['n_rows']} (pair, case) rows over "
+    L = [title, "", f"Headline (PREREG §11 2026-12-20): rate-adjusted Mantel–Haenszel risk difference (same − cross), "
+         f"within strata of difficulty × expected co-error = {f(r['mh_difference_rate_adjusted'])}, findings-level 95% CI "
+         f"{fci(r.get('ci_mh_difference_rate_adjusted'), **nk)} (details in (b, rate-adjusted) below). On synthetic data "
+         "with no family effect its CI covered 0 in 18 of 20 seeds, mean |MH| 0.0061.", "",
+         f"{r['n_cases']} cases, {r['n_findings']} findings; {r['n_rows']} (pair, case) rows over "
          f"{r['n_same_pairs']} same-family and {r['n_cross_pairs']} cross-family pairs.", "",
          f"(a) Mixed-effects logistic regression co_error ~ same_family_pair + (1 | case): b1 (log odds ratio, same vs "
          f"cross) = {f(g['b1'])} (odds ratio {f(r['odds_ratio'])}), findings-level 95% CI {fci(r.get('ci_b1'), **nk)}; "
          f"b0 = {f(g['b0'])}; case random-intercept SD s = {f(g['s'])}. Rows of one case are treated as independent given "
          "the case intercept although pairs share models; each model's own error rate is not adjusted for.", "",
-         f"(a, rate-adjusted; PREREG §11 2026-12-19, rate adjustment) adding the larger and the smaller of the two models' "
-         f"leave-this-case-out logit error rates as covariates: b1 = {f(ga['b1'])} (odds ratio "
+         f"(a, rate-adjusted, secondary; PREREG §11 2026-12-19 and 2026-12-20) adding the larger and the smaller of the "
+         f"two models' logit error rates (on all analysed cases) as covariates: b1 = {f(ga['b1'])} (odds ratio "
          f"{f(r['odds_ratio_rate_adjusted'])}), findings-level 95% CI {fci(r.get('ci_b1_rate_adjusted'), **nk)}; "
          f"b0 = {f(ga['b0'])}, larger-rate coefficient = {f(ga['b_hi'])}, smaller-rate coefficient = {f(ga['b_lo'])}, "
-         f"s = {f(ga['s'])}. The rates are computed once on the analysed cases (not re-estimated per resample). On "
-         "synthetic data this removes only part of the inflation from a same-family pair of two high-error models "
-         "(tests/test_difficulty.py).", "",
+         f"s = {f(ga['s'])}. Measured null bias on synthetic data (20 seeds, a high-error same-family pair, no family "
+         f"effect): " + f"mean b1 {RATE_ADJUSTED_B1_NULL_BIAS[0]:.2f} (range {RATE_ADJUSTED_B1_NULL_BIAS[1]:.2f} to {RATE_ADJUSTED_B1_NULL_BIAS[2]:.2f})" + ". The rates are computed once on the analysed cases (not re-estimated per resample).", "",
          f"(b) Co-error rate within case-difficulty strata (difficulty = number of the other {len(models) - 2} models "
          f"erring on the case): Mantel–Haenszel risk difference (same − cross) = {f(r['mh_difference'])}, "
          f"findings-level 95% CI {fci(r.get('ci_mh_difference'), **nk)}.", "",
@@ -571,8 +577,8 @@ def difficulty_lines(run1, th, n_boot=None):
         L.append(f"| {s['stratum']} | {s['rows']} | {s['cases']} | {s['same_rows']} | {f(s['same_rate'])} | "
                  f"{s['cross_rows']} | {f(s['cross_rate'])} | {f(s['difference'])} |")
     shown = [s for s in r["strata_joint"] if s["rows"]]
-    L += ["", f"(b, rate-adjusted; PREREG §11 2026-12-19, rate adjustment) within strata of difficulty × the pair's expected "
-          "co-error under independence (product of the two models' leave-this-case-out error rates; bins "
+    L += ["", f"(b, rate-adjusted, headline; PREREG §11 2026-12-19 and 2026-12-20) within strata of difficulty × the pair's expected "
+          "co-error under independence (product of the two models' error rates on all analysed cases; bins "
           + ", ".join(DF.expected_label(i) for i in range(len(DF.EXPECTED_BINS))) + "): Mantel–Haenszel risk difference "
           f"(same − cross) = {f(r['mh_difference_rate_adjusted'])}, findings-level 95% CI "
           f"{fci(r.get('ci_mh_difference_rate_adjusted'), **nk)}. {len(shown)} of {len(r['strata_joint'])} strata hold "

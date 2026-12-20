@@ -192,8 +192,8 @@ def test_section_only_at_the_confirmatory_stage(monkeypatch, tmp_path):
     assert re.search(r"\(a\) Mixed-effects logistic regression .* b1 \(log odds ratio", sec5)
     assert len(re.findall(r"^\| (0|1|2–3|4–6|7–12) \| \d+ \|", sec5, re.M)) == 5
     assert re.search(r"b1 \(log odds ratio[^\n]*findings-level 95% CI \[", sec5)       # CIs with the s11 resamples
-    assert re.search(r"\(a, rate-adjusted; PREREG §11 2026-12-19, rate adjustment\)[^\n]*b1 = [-\d.]+ [^\n]*CI \[", sec5)
-    assert re.search(r"\(b, rate-adjusted; PREREG §11 2026-12-19, rate adjustment\)[^\n]*Mantel–Haenszel[^\n]*CI \[", sec5)
+    assert re.search(r"\(a, rate-adjusted, secondary; PREREG §11 2026-12-19 and 2026-12-20\)[^\n]*b1 = [-\d.]+ [^\n]*CI \[", sec5)
+    assert re.search(r"\(b, rate-adjusted, headline; PREREG §11 2026-12-19 and 2026-12-20\)[^\n]*Mantel–Haenszel[^\n]*CI \[", sec5)
     assert re.search(r"^\| (0|1|2–3|4–6|7–12) \| (<0.005|[\d.]+–[\d.]+|≥0.32) \| \d+ \|", sec5, re.M)
 
 
@@ -220,31 +220,34 @@ def test_rate_spec_matches_prereg_s11():
     assert ("[0, 0.005), [0.005, 0.01), [0.01, 0.02), [0.02, 0.04), [0.04, 0.08), [0.08, 0.16), [0.16, 0.32), [0.32, 1]"
             in e)
     assert DF.EXPECTED_BINS == [(0, .005), (.005, .01), (.01, .02), (.02, .04), (.04, .08), (.08, .16), (.16, .32), (.32, 1)]
-    assert "logit((k_m − e_mc + 0.5) / n)" in e and DF.RATE_CONTINUITY == 0.5
+    later = open(os.path.join(ROOT, "PREREG.md")).read()
+    assert "logit((k_m + 0.5) / (n + 1))" in later and DF.RATE_CONTINUITY == 0.5
     assert [DF.expected_of(x) for x in (0, .0049, .005, .3199, .32, 1.0)] == [0, 0, 1, 6, 7, 7]
     with pytest.raises(ValueError):
         DF.expected_of(1.01)
 
 
-def test_leave_one_out_rates_by_hand():
+def test_model_rates_by_hand_on_all_analysed_cases():
     e = np.array([1.0, 0, 0, 1, 0])                           # k = 2, n = 5
-    raw, lg = DF.leave_one_out_rates(e)
-    assert list(raw) == [1 / 4, 2 / 4, 2 / 4, 1 / 4, 2 / 4]
-    p = np.array([1.5, 2.5, 2.5, 1.5, 2.5]) / 5
-    assert np.allclose(lg, np.log(p / (1 - p)))
-    assert np.isfinite(DF.leave_one_out_rates(np.zeros(4))[1]).all()     # no errors: finite with the correction
+    raw, lg = DF.model_rates(e)
+    assert list(raw) == [0.4] * 5                             # the same on every case: the case's own outcome included
+    assert np.allclose(lg, math.log(2.5 / 6 / (1 - 2.5 / 6)))
+    assert np.isfinite(DF.model_rates(np.zeros(4))[1]).all()     # no errors: finite with the correction
 
 
-def test_rate_covariates_of_a_pair_leave_its_case_out():
+def test_rate_covariates_of_a_pair_do_not_depend_on_the_rows_outcome():
+    """PREREG s11 2026-12-20: a pair's covariates and expected co-error are the same on every case, so a row's
+    expected-co-error bin cannot depend on its own outcome (leave-this-case-out rates did)."""
     ds, err = _tiny()
     _, _, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
     k = SAME.index(("gpt-5.4", "gpt-5.4-mini"))
     sel = slice(3 * k, 3 * k + 3)
-    ra, la = DF.leave_one_out_rates(np.array(err["gpt-5.4"], float))         # errors [1, 1, 0]
-    rb, lb = DF.leave_one_out_rates(np.array(err["gpt-5.4-mini"], float))    # errors [1, 0, 0]
-    assert list(ra) == [0.5, 0.5, 1.0] and list(rb) == [0.0, 0.5, 0.5]
+    ra, la = DF.model_rates(np.array(err["gpt-5.4"], float))           # errors [1, 1, 0]
+    rb, lb = DF.model_rates(np.array(err["gpt-5.4-mini"], float))      # errors [1, 0, 0]
+    assert list(rows["co"][sel]) == [1, 0, 0]
+    assert np.allclose(rows["expected"][sel], 2 / 3 * 1 / 3)
     assert np.allclose(rows["x_hi"][sel], np.maximum(la, lb)) and np.allclose(rows["x_lo"][sel], np.minimum(la, lb))
-    assert np.allclose(rows["expected"][sel], ra * rb)
+    assert len(set(rows["expected"][sel])) == 1 and len(set(rows["x_hi"][sel])) == 1
 
 
 def test_analytic_gradient_matches_finite_differences():
@@ -279,16 +282,52 @@ def test_pooled_rows_give_the_unpooled_likelihood():
     assert DF._negloglik(th, D1) == pytest.approx(DF._negloglik(th, D2), rel=1e-12)
 
 
-def test_high_error_same_family_pair_without_family_effect():
-    """The case the 2026-12-19 entry named: a same-family pair of two high-error models (glm-5.2, glm-5.3-flash at
-    +2.5 on the logit scale), shared case difficulty, no family effect. Unadjusted, both estimates are inflated with
-    CIs above 0; rate-adjusted, both are near 0 with CIs covering 0."""
-    ds = S.make_difficulty(FAM, n_findings=80, case_sd=2.0, base=-2.0,
-                           model_offsets={"glm-5.2": 2.5, "glm-5.3-flash": 2.5}, seed=51)
-    r = DF.difficulty_adjusted(ds, SAME, CROSS, MODELS, TH, n_boot=60)
-    assert r["glmm"]["b1"] > 0.3 and r["ci_b1"]["lo"] > 0                          # the inflation
-    assert r["mh_difference"] > 0.02 and r["ci_mh_difference"]["lo"] > 0
-    a, ca = r["glmm_rate_adjusted"]["b1"], r["ci_b1_rate_adjusted"]
-    assert abs(a) < 0.3 and ca["lo"] < 0 < ca["hi"] and ca["share_undefined"] == 0
-    m, cm = r["mh_difference_rate_adjusted"], r["ci_mh_difference_rate_adjusted"]
-    assert abs(m) < 0.02 and cm["lo"] < 0 < cm["hi"]
+NULL_SIM = dict(n_seeds=20, first_seed=1000, n_findings=80, case_sd=2.0, base=-2.0,
+                offsets={"glm-5.2": 2.5, "glm-5.3-flash": 2.5}, n_boot=200)
+
+
+def null_simulation(n_seeds=NULL_SIM["n_seeds"], first_seed=NULL_SIM["first_seed"]):
+    """PREREG s11 2026-12-20: a same-family pair of two high-error models (glm-5.2, glm-5.3-flash at +2.5 on the logit
+    scale), shared case difficulty, no family effect; consecutive seeds, none chosen. Per seed: the rate-adjusted MH
+    difference with its findings-level percentile CI, and the rate-adjusted mixed model's b1 (point estimate)."""
+    out = []
+    for seed in range(first_seed, first_seed + n_seeds):
+        ds = S.make_difficulty(FAM, n_findings=NULL_SIM["n_findings"], case_sd=NULL_SIM["case_sd"], base=NULL_SIM["base"],
+                               model_offsets=NULL_SIM["offsets"], seed=seed)
+        findings, ids, rows = DF.co_error_table(ds, SAME, CROSS, MODELS)
+        SJ = DF.stratum_counts(rows, len(ids), joint=True)
+        mh = DF.mh_risk_difference(SJ.sum(axis=0))
+        ci = core.ci(core.bootstrap(lambda idx: DF.mh_risk_difference(SJ[idx].sum(axis=0)), len(ids), findings,
+                                    NULL_SIM["n_boot"], TH["seed"], "findings"))
+        b1 = DF.fit_glmm_rate_adjusted(DF.blocks_design(DF.rate_blocks(rows, len(ids))))["b1"]
+        out.append({"seed": seed, "mh": mh, "lo": ci["lo"], "hi": ci["hi"], "b1": b1})
+    return out
+
+
+@pytest.mark.slow
+def test_rate_adjusted_null_simulation_20_seeds():
+    """No family effect, 20 consecutive seeds: the headline rate-adjusted MH difference has its CI covering 0 in at
+    least 17 and mean |MH| below 0.01; the rate-adjusted mixed model's b1 (secondary) is recorded, and the numbers
+    written in PREREG s11 and the report text must be the ones this simulation gives."""
+    r = null_simulation()
+    covered = sum(x["lo"] < 0 < x["hi"] for x in r)
+    assert covered >= 17, covered
+    assert np.mean([abs(x["mh"]) for x in r]) < 0.01
+    b1 = np.array([x["b1"] for x in r])
+    assert np.isfinite(b1).all()
+    assert RP.RATE_ADJUSTED_B1_NULL_BIAS == (round(float(b1.mean()), 2), round(float(b1.min()), 2), round(float(b1.max()), 2))
+    entry = open(os.path.join(ROOT, "PREREG.md")).read()
+    entry = entry[entry.index("- **2026-12-20. Headline of the exploratory difficulty analysis"):]
+    assert f"mean |MH| {np.mean([abs(x['mh']) for x in r]):.4f}" in entry
+    m, lo, hi = RP.RATE_ADJUSTED_B1_NULL_BIAS
+    assert f"mean b1 {m:.2f} (range {lo:.2f} to {hi:.2f})" in entry
+    assert f"Rate-adjusted MH: CI covered 0 in {covered} of 20" in entry
+
+
+def test_null_bias_numbers_appear_next_to_the_mixed_model(monkeypatch, tmp_path):
+    m, lo, hi = RP.RATE_ADJUSTED_B1_NULL_BIAS
+    sec5 = _report(monkeypatch, tmp_path, confirmatory=True).split("## 5. Exploratory")[1]
+    line = [l for l in sec5.splitlines() if l.startswith("(a, rate-adjusted, secondary")][0]
+    assert f"mean b1 {m:.2f} (range {lo:.2f} to {hi:.2f})" in line
+    head = sec5.index("Headline (PREREG §11 2026-12-20): rate-adjusted Mantel–Haenszel")
+    assert head < sec5.index("(a) Mixed-effects") < sec5.index("(a, rate-adjusted")

@@ -24,10 +24,10 @@ N_BOOT = 2000
 GH_NODES = 40
 STRATA = [(0, 0), (1, 1), (2, 3), (4, 6), (7, 12)]          # inclusive bounds on the number of other models erring
 # PREREG s11 2026-12-19, rate adjustment: expected co-error under independence (product of the two models'
-# leave-this-case-out error rates), bins [lo, hi), the last closed at 1
+# error rates on all analysed cases, PREREG s11 2026-12-20), bins [lo, hi), the last closed at 1
 EXPECTED_BINS = [(0.0, 0.005), (0.005, 0.01), (0.01, 0.02), (0.02, 0.04), (0.04, 0.08), (0.08, 0.16),
                  (0.16, 0.32), (0.32, 1.0)]
-RATE_CONTINUITY = 0.5            # logit covariate: logit((errors on the other cases + 0.5) / (other cases + 1))
+RATE_CONTINUITY = 0.5            # logit covariate: logit((errors + 0.5) / (cases + 1)), PREREG s11 2026-12-20
 _X, _W = np.polynomial.hermite.hermgauss(GH_NODES)
 
 
@@ -54,28 +54,29 @@ def expected_of(x):
     raise ValueError(f"expected co-error {x} outside [0, 1]")
 
 
-def leave_one_out_rates(e):
-    """A model's FAIL-class error rate on the other cases of the population, per case: raw (k - e_c) / (n - 1), and
-    on the logit scale with the fixed continuity correction logit((k - e_c + 0.5) / n)."""
+def model_rates(e):
+    """A model's FAIL-class error rate computed once on all analysed cases (PREREG s11 2026-12-20; not leave-this-case-
+    out, which made a row's bin depend on its own outcome): raw k / n, and on the logit scale with the fixed continuity
+    correction logit((k + 0.5) / (n + 1)). Returned per case (the same value on every case)."""
     n, k = len(e), e.sum()
-    raw = (k - e) / (n - 1) if n > 1 else np.full(n, np.nan)
-    p = (k - e + RATE_CONTINUITY) / (n - 1 + 2 * RATE_CONTINUITY)
-    return raw, np.log(p / (1 - p))
+    raw = np.full(n, k / n if n else np.nan)
+    p = (k + RATE_CONTINUITY) / (n + 2 * RATE_CONTINUITY)
+    return raw, np.full(n, np.log(p / (1 - p)))
 
 
 def co_error_table(ds, same_pairs, cross_pairs, models, invalid="error"):
     """Per case: the FAIL-class answerable cases every model answered, and for each (pair, case) row its kind,
     co-error and difficulty. Returns (case findings, E matrix models x cases, rows) with rows as arrays
     case index, same (bool), co_error (0/1), difficulty (other models erring), and (rate adjustment) x_hi / x_lo the
-    larger / smaller of the two models' leave-this-case-out logit error rates and expected = the product of their raw
-    leave-this-case-out rates."""
+    larger / smaller of the two models' logit error rates and expected = the product of their raw error rates, the rates
+    computed once on all analysed cases (PREREG s11 2026-12-20)."""
     involved = sorted({x for p in list(same_pairs) + list(cross_pairs) for x in p} | set(models))
     d = ds.subset(ds.answerable & (ds.labels == "fail"))
     d = d.subset(d.answered(involved))
     E = {m: d.errors(m, invalid) for m in involved}
     assert all(not np.isnan(E[m]).any() for m in involved)       # invalid = error; everyone answered
     total = np.sum([E[m] for m in models], axis=0)
-    loo = {m: leave_one_out_rates(E[m]) for m in involved}
+    loo = {m: model_rates(E[m]) for m in involved}
     case, same, co, diff, xhi, xlo, expct = [], [], [], [], [], [], []
     for kind, pairs in ((True, same_pairs), (False, cross_pairs)):
         for a, b in pairs:
@@ -249,7 +250,7 @@ def fit_glmm(C):
 
 def rate_blocks(rows, n_cases):
     """Per case, the rate-adjusted design's rows (PREREG s11 2026-12-19, rate adjustment): X = [1, same, larger, smaller] of the two
-    models' leave-this-case-out logit error rates, rows with equal X pooled into one binomial row."""
+    models' logit error rates (on all analysed cases, PREREG s11 2026-12-20), rows with equal X pooled into one binomial row."""
     X = np.column_stack([np.ones(len(rows["co"])), rows["same"], rows["x_hi"], rows["x_lo"]])
     out = []
     for c in range(n_cases):
