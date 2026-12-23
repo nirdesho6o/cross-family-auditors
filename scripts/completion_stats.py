@@ -17,7 +17,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from auditors.prompt import prompt_hash, render  # noqa: E402
-from auditors.run import RAW, load_config, select_cases, settings_hash  # noqa: E402
+from auditors.run import RAW, load_config, refuse_unfrozen, select_cases, settings_hash  # noqa: E402
 
 
 def main():
@@ -36,6 +36,7 @@ def main():
     names = a.models.split(",") if a.models else list(cfg)
     cases = select_cases(a.benchmark)
     want = {c["case_id"]: prompt_hash(render(c)) for c in cases}
+    refuse_unfrozen(a.raw)
     recs = [json.loads(l) for l in open(a.raw) if l.strip()]
     out = {}
     for n in names:

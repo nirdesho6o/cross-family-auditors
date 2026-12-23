@@ -9,6 +9,8 @@
      ceilings; gemini/gemma pair; with/without always-on models.
   6. Sensitivity (PREREG §11 2026-12-24): P1, P1-extended, P2 and P3 with the self-disclosing cases put back;
      sections 2-5 exclude them. Present only if the data has flagged cases.
+  7. Routes (PREREG §11 2026-12-24; confirmatory stage): the same analyses with the three rerouted models' BFCL
+     verdicts from their old routes, and each one's old-vs-new-route agreement on BFCL (exploratory).
 No accuracy is computed or written before section 2.
 
 Usage:
@@ -401,10 +403,11 @@ def confirmatory_gate(th, ds):
                               f"section 11 requires ci_method 'bca' (thresholds have {method!r})")
 
 
-def build(run1, rep2, th, cap32k_subs=None, pilot=True):
+def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot. A confirmatory
     build passes confirmatory_gate first. Self-disclosing cases (PREREG s11 2026-12-24) are dropped from both runs
-    before anything but the completion counts is computed; only section 6 puts them back."""
+    before anything but the completion counts is computed; only section 6 puts them back.
+    old_route: (run 1, replicate 2) with the rerouted models' BFCL verdicts from their old routes (section 7)."""
     full1, full2 = run1, rep2
     flagged = [c for c, k in zip(run1.case_ids, run1.disclosing()) if k]
     if flagged:
@@ -550,6 +553,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
         L += difficulty_lines(run1, th)
     if flagged:
         L += sensitivity_lines(full1, th, len(flagged), pilot, ext)
+    if old_route:
+        L += route_lines((full1, full2), old_route, flagged, th, pilot, ext)
     return "\n".join(L) + "\n"
 
 
@@ -561,7 +566,12 @@ def sensitivity_lines(full, th, n_flagged, pilot, ext):
          f"Same analyses as sections 2–4 with the {n_flagged} flagged cases put back. Sections 2–4 decide; any verdict word below "
          "only shows whether the outcome depends on the exclusion. CI coverage was simulated for the primary population, "
          "not for this one.", ""]
-    L += p1_both(ans, MAJORITY, th, f"{tag} — P1, FAIL class, answerable cases", pilot)
+    return L + prereg_repeat(ans, tag, th, pilot, ext)
+
+
+def prereg_repeat(ans, tag, th, pilot, ext):
+    """P1, P1-extended, P2 and P3 on another version of the answerable data, each titled with tag."""
+    L = p1_both(ans, MAJORITY, th, f"{tag} — P1, FAIL class, answerable cases", pilot)
     votes = [("5-model vote", MAJORITY)]
     if ext:
         same_x, cross_x = extended_pair_sets()
@@ -629,6 +639,39 @@ def difficulty_lines(run1, th, n_boot=None):
     return L + [""]
 
 
+def route_lines(new, old, flagged, th, pilot, ext):
+    """PREREG s11 2026-12-24 (routes): sensitivity with old-route BFCL verdicts, and old-vs-new-route agreement."""
+    d = old[0].subset(~np.isin(old[0].case_ids, flagged))
+    assert old[0].case_ids == new[0].case_ids and old[1].case_ids == new[1].case_ids
+    names = ", ".join(D.REROUTED_MODELS)
+    L = ["## 7. Routes (PREREG §11 2026-12-24)", "",
+         f"Sections 2–5 use the new-route responses of {names} on both benchmarks. Below, their BFCL verdicts come from the "
+         "old routes instead (DeepSWE exists on the new routes only). Sections 2–4 decide.", ""]
+    L += prereg_repeat(d.subset(d.answerable), "Sensitivity (old-route BFCL)", th, pilot, ext)
+    L += ["**Exploratory — old vs new route on BFCL, all scorable cases (verdicts pass / fail / invalid; no labels used)**", "",
+          "The same-route rows (run 1 vs replicate 2) show how much a model disagrees with itself without a route change.", "",
+          "| model | comparison | n | agreement | kappa |", "|---|---|---|---|---|"]
+    for m in D.REROUTED_MODELS:
+        for how, x, y in (("old vs new route, run 1", old[0], new[0]), ("old vs new route, replicate 2", old[1], new[1]),
+                          ("old route, run 1 vs replicate 2", old[0], old[1]), ("new route, run 1 vs replicate 2", new[0], new[1])):
+            b = x.benchmark == "bfcl"
+            n, agree, kap = verdict_agreement(x.verdicts[m][b], y.verdicts[m][b])
+            L.append(f"| {m} | {how} | {n} | {f(agree)} | {f(kap)} |")
+    return L + [""]
+
+
+def verdict_agreement(x, y):
+    """(n, share equal, Cohen's kappa) over cases answered in both; kappa nan if chance agreement is 1."""
+    p = [(a, b) for a, b in zip(x, y) if a is not None and b is not None]
+    if not p:
+        return 0, math.nan, math.nan
+    n = len(p)
+    po = sum(a == b for a, b in p) / n
+    ca, cb = collections.Counter(a for a, _ in p), collections.Counter(b for _, b in p)
+    pe = sum(ca[k] * cb[k] for k in ca) / n ** 2
+    return n, po, (po - pe) / (1 - pe) if pe < 1 else math.nan
+
+
 def synthetic_inputs(seed=0):
     from analysis import synthetic as S
     planted = {SAME_PAIRS[0]: {"fail": 0.5}}
@@ -664,10 +707,14 @@ def main():
         r1 = D.load_real(bms, extended=True)
         r2 = D.load_real(bms, raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2, extended=True)
         capfile = os.path.join(ROOT, "results", "raw_cap32k.jsonl")
+        old = None
+        if "deepswe" in bms:                         # PREREG s11 2026-12-24: old-route BFCL as sensitivity
+            old = tuple(D.load_real(bms, raw=r, replicate=k, extended=True, bfcl_route="old") for k, r in
+                        ((1, None), (2, os.path.join(ROOT, "results", "raw_rep2.jsonl"))))
         c32 = D.load_real(("bfcl",), raw=capfile, max_tokens=32768, models=["glm-5.2", "glm-5.3-flash", "qwen3.5-397b"])
         capped = {m: {c: v for c, v in zip(c32.case_ids, c32.verdicts[m]) if v is not None} for m in c32.verdicts}
         out = a.out or os.path.join(ROOT, "results", "analysis_report.md")
-        text = build(r1, r2, th, capped, pilot=stage(r1) == "pilot")      # PREREG s11 2026-12-19, confirmatory path
+        text = build(r1, r2, th, capped, pilot=stage(r1) == "pilot", old_route=old)      # PREREG s11 2026-12-19, confirmatory path
     open(out, "w").write(text)
     print(out)
 

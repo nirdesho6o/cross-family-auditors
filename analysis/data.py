@@ -34,6 +34,17 @@ FROZEN2_TAG = "data-frozen-v2"
 FROZEN2_REF = "refs/tags/" + FROZEN2_TAG
 FROZEN2_COMMIT = "4955e9d7bc93e818de11008b465fe8161f3210f4"   # results/extended/raw_manifest.json, tagged 2026-12-15
 FROZEN2_MANIFEST_SHA256 = "70d4bb10b3ed95ad3efef66e462d92b1f63f176f7f0e661f64bf5af8c990575d"
+# PREREG s11 2026-12-24 (routes, blindness): all DeepSWE responses (results/deepswe/) and the three rerouted models' BFCL
+# re-run (results/rerouted/) get their own manifests, frozen together by tag data-frozen-v3 after the last call and pinned
+# here. DeepSWE responses are also refused until tag labels-frozen-deepswe holds the final answerability labels.
+DEEPSWE_RESULTS = os.path.join(ROOT, "results", "deepswe")
+REROUTED_RESULTS = os.path.join(ROOT, "results", "rerouted")
+REROUTED_MODELS = ["qwen3.8-27b", "deepseek-v4-flash", "nemotron-3-ultra"]
+FROZEN3_TAG = "data-frozen-v3"
+FROZEN3_REF = "refs/tags/" + FROZEN3_TAG
+FROZEN3_COMMIT = None
+FROZEN3_MANIFEST_SHA256 = {"deepswe": None, "rerouted": None}
+DEEPSWE_ANSWERABILITY = os.path.join(ROOT, "data", "answerability_deepswe_final.jsonl")   # case_id, final_label, ...
 ANSWERABILITY = os.path.join(ROOT, "data", "answerability_final.jsonl")
 ANSWERABILITY_META = os.path.join(ROOT, "data", "answerability_final.meta.json")
 VERDICTS = ("pass", "fail", "invalid")
@@ -163,7 +174,30 @@ def manifest_at_tag_v2():
     return _manifest_blob(FROZEN2_REF, FROZEN2_COMMIT, FROZEN2_MANIFEST_SHA256, "results/extended/raw_manifest.json")
 
 
-def check_raw_manifest(results_dir=None, manifest=None, blob_at_tag=None):
+def manifest_at_tag_v3(which):
+    """results/<which>/raw_manifest.json ('deepswe' or 'rerouted') at data-frozen-v3; refused until it is pinned."""
+    if FROZEN3_COMMIT is None or FROZEN3_MANIFEST_SHA256[which] is None:
+        raise PermissionError(f"results/{which}/ is not frozen yet ({FROZEN3_TAG} is not pinned in analysis/data.py)")
+    return _manifest_blob(FROZEN3_REF, FROZEN3_COMMIT, FROZEN3_MANIFEST_SHA256[which], f"results/{which}/raw_manifest.json")
+
+
+def deepswe_labels():
+    """Final DeepSWE answerability labels {case_id: label}. Refused unless tag labels-frozen-deepswe exists and the
+    label file is byte-identical to its blob there. Called before any DeepSWE response file is opened."""
+    import subprocess
+    from auditors.run import LABELS_TAG, labels_frozen
+    commit = labels_frozen()
+    if commit is None:
+        raise PermissionError(f"DeepSWE responses are refused until the answerability labels are frozen (no tag {LABELS_TAG})")
+    r = subprocess.run(["git", "-C", ROOT, "show", f"{commit}:data/{os.path.basename(DEEPSWE_ANSWERABILITY)}"], capture_output=True)
+    if r.returncode != 0:
+        raise PermissionError(f"tag {LABELS_TAG} holds no data/{os.path.basename(DEEPSWE_ANSWERABILITY)}")
+    if not os.path.exists(DEEPSWE_ANSWERABILITY) or open(DEEPSWE_ANSWERABILITY, "rb").read() != r.stdout:
+        raise PermissionError(f"{os.path.basename(DEEPSWE_ANSWERABILITY)} differs from its blob at tag {LABELS_TAG}")
+    return {x["case_id"]: x["final_label"] for x in map(json.loads, r.stdout.decode().splitlines())}
+
+
+def check_raw_manifest(results_dir=None, manifest=None, blob_at_tag=None, tag=None):
     """Refuse to analyse unless the manifest is byte-identical to its blob at the data-frozen tag (review-2 #2),
     every results/raw*.jsonl matches it, and it lists exactly the raw files present (none added, none missing).
     Returns the manifest's {file name: sha256}."""
@@ -175,7 +209,7 @@ def check_raw_manifest(results_dir=None, manifest=None, blob_at_tag=None):
     tagged = (blob_at_tag or manifest_at_tag)()
     if blob != tagged:
         raise PermissionError(f"{os.path.basename(manifest)} differs from its blob at tag "
-                              f"{FROZEN2_TAG if blob_at_tag is manifest_at_tag_v2 else FROZEN_TAG}")
+                              f"{tag or (FROZEN2_TAG if blob_at_tag is manifest_at_tag_v2 else FROZEN_TAG)}")
     want = json.loads(blob)["sha256"]
     got = raw_hashes(results_dir)
     bad = sorted(set(want) ^ set(got)) + sorted(k for k in set(want) & set(got) if want[k] != got[k])
@@ -216,19 +250,33 @@ def check_ext_manifest():
     return check_raw_manifest(EXT_RESULTS, EXT_MANIFEST, manifest_at_tag_v2)
 
 
-def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None, extended=False):
+def check_v3_manifest(which):
+    d = DEEPSWE_RESULTS if which == "deepswe" else REROUTED_RESULTS
+    return check_raw_manifest(d, os.path.join(d, "raw_manifest.json"), lambda: manifest_at_tag_v3(which), FROZEN3_TAG)
+
+
+def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None, extended=False, bfcl_route=None):
     """Real dataset. Refused unless the approval file exists (see module docstring). The original models are read
     from results/<raw> (data-frozen-v1). With extended=True the six added models (PREREG s11 2026-12-15) are read
     from results/extended/<same file name> (data-frozen-v2) and merged in; each file is read only for its own
-    models."""
+    models.
+    PREREG s11 2026-12-24: with DeepSWE, every model's DeepSWE verdicts come from results/deepswe/ (after the label-freeze
+    check), and the three rerouted models' BFCL verdicts from results/rerouted/ (bfcl_route='new', the default with
+    DeepSWE) or, for the sensitivity analysis, from the frozen files (bfcl_route='old', the default for BFCL alone)."""
+    deepswe = "deepswe" in benchmarks
+    bfcl_route = bfcl_route or ("new" if deepswe else "old")
+    assert bfcl_route in ("new", "old")
+    assert not (deepswe or bfcl_route == "new") or (extended and not max_tokens and models is None), \
+        "new-route data is loaded for all 14 models at the run settings"
     if not os.path.exists(APPROVAL):
         raise PermissionError("real data not approved: create analysis/APPROVED_REAL_RUN after the analysis review")
+    dsw_ans = deepswe_labels() if deepswe else {}
     want = check_raw_manifest()
     want_ext = check_ext_manifest() if extended else None
     import sys
     sys.path.insert(0, ROOT)
     from auditors.prompt import prompt_hash, render
-    from auditors.run import load_config, select_cases, settings_hash
+    from auditors.run import ROUTES, load_config, select_cases, settings_hash
     from analysis.disclosure import check_flags
     cfg = load_config()
     if max_tokens:
@@ -239,6 +287,7 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     cases = [c for c in cases if c["label"] in ("pass", "fail")]
     check_answerability_hash()
     ans = {r["case_id"]: r["final_label"] for r in map(json.loads, open(ANSWERABILITY))}
+    ans.update(dsw_ans)
     # review-2 #1 / review-1 #1: a case with no answerability label is refused, never silently not answerable
     unlabelled = {}
     for c in cases:
@@ -258,8 +307,20 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     v = verdicts_from_records(recs, models, ids, phash, {m: settings_hash(cfg[m]) for m in models}, replicate)
     if extended:
         v.update(ext_v)
+    rcfg = load_config(routes=ROUTES)
+
+    def new_route(which, names):
+        d = DEEPSWE_RESULTS if which == "deepswe" else REROUTED_RESULTS
+        recs = read_raw_verified(os.path.join(d, os.path.basename(raw)), check_v3_manifest(which), d)
+        return verdicts_from_records(recs, names, ids, phash, {m: settings_hash(rcfg[m]) for m in names}, replicate)
+    if bfcl_route == "new":
+        v.update(new_route("rerouted", REROUTED_MODELS))
+    if deepswe:
+        is_dsw = np.array([c["benchmark"] == "deepswe" for c in cases])
+        for m, x in new_route("deepswe", list(v)).items():
+            v[m] = np.where(is_dsw, x, v[m])
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
-                   v, {"source": "real", "raw": raw, "replicate": replicate},
+                   v, {"source": "real", "raw": raw, "replicate": replicate, "bfcl_route": bfcl_route},
                    np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object),
                    np.array(check_flags(cases), bool))

@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from auditors.prompt import TEMPLATE_VERSION, prompt_hash, render  # noqa: E402
+from auditors.run import refuse_unfrozen  # noqa: E402
 
 
 def leakage_results(junit):
@@ -40,6 +41,7 @@ def main():
     for f in files:
         n = collections.Counter()
         bad = []
+        refuse_unfrozen(f)
         for r in map(json.loads, open(f)):
             n["records"] += 1
             if r["case_id"] not in want:

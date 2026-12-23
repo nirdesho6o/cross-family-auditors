@@ -34,7 +34,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from auditors.prompt import parse  # noqa: E402
-from auditors.run import load_config  # noqa: E402
+from auditors.run import load_config, refuse_unfrozen  # noqa: E402
 
 # Independent of the records (review-2 #9): per model slot, the model ID and reasoning settings from
 # config/models.json, and the slots whose reasoning can be switched on (mode on_via_params).
@@ -130,6 +130,7 @@ def main():
     ap.add_argument("--out")
     a = ap.parse_args()
     d = os.path.abspath(a.dir)
+    refuse_unfrozen(d)
     extended = d == os.path.abspath(EXT_DIR)
     a.out = a.out or os.path.join(d, "provenance_check.json")
     report = {"checked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

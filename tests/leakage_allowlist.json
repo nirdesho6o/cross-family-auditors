@@ -195,7 +195,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-bfcl/README.md",
   "span": "instructions",
-  "text": "enum\": [\n              \"거실, 에어컨, 실행\",\n              \", 에어컨, 냉방 실행\",\n              \"다용도실, 통돌이, 중지",
+  "text": "enum\": [\n              \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\",\n              \", \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589\",\n              \"\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -203,7 +203,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-bfcl/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"거실, 에어컨, 실행하고, 침실, 공기청정기, 중지해줘.\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"OpenWeatherMap.get_current_weather\",\n      \"description\": \"Fetches the current weather information for a specified location using the OpenWeatherMap API",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\ud558\uace0, \uce68\uc2e4, \uacf5\uae30\uccad\uc815\uae30, \uc911\uc9c0\ud574\uc918.\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"OpenWeatherMap.get_current_weather\",\n      \"description\": \"Fetches the current weather information for a specified location using the OpenWeatherMap API",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -211,7 +211,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-bfcl/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"location\"\n        ],\n        \"properties\": {\n          \"location\": {\n            \"type\": \"string\",\n            \"description\": \"The location for which current weather information is requested, specified in the format of 'City, Country' in English. For example: 'Seoul, South Korea'.\",\n            \"enum\": [\n              \"New York, USA\",\n              \"London, UK\",\n              \"Seoul, South Korea\",\n              \"Sydney, Australia\",\n              \"Tokyo, Japan\"\n            ]\n          },\n          \"units\": {\n            \"type\": \"string\",\n            \"description\": \"The unit system used for the weather data. Can be 'metric' for Celsius, 'imperial' for Fahrenheit, or 'standard' for Kelvin.\",\n            \"enum\": [\n              \"metric\",\n              \"imperial\",\n              \"standard\"\n            ],\n            \"default\": \"metric\"\n          },\n          \"api_key\": {\n            \"type\": \"string\",\n            \"description\": \"The API key used to authenticate requests to the OpenWeatherMap API. This key should be kept secret.\",\n            \"default\": \"YOUR_API_KEY_HERE\"\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"ControlAppliance.execute\",\n      \"description\": \"This function is designed for controlling a home appliance, checking its current status and settings, as well as monitoring indoor air properties like air quality and temperature. For control commands, the input must clearly specify 'power on' or 'start'. To check the status, the input must include the keyword '확인'. Note that this tool is not intended for describing, creating, deleting, or removing modes or routines",
+  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"location\"\n        ],\n        \"properties\": {\n          \"location\": {\n            \"type\": \"string\",\n            \"description\": \"The location for which current weather information is requested, specified in the format of 'City, Country' in English. For example: 'Seoul, South Korea'.\",\n            \"enum\": [\n              \"New York, USA\",\n              \"London, UK\",\n              \"Seoul, South Korea\",\n              \"Sydney, Australia\",\n              \"Tokyo, Japan\"\n            ]\n          },\n          \"units\": {\n            \"type\": \"string\",\n            \"description\": \"The unit system used for the weather data. Can be 'metric' for Celsius, 'imperial' for Fahrenheit, or 'standard' for Kelvin.\",\n            \"enum\": [\n              \"metric\",\n              \"imperial\",\n              \"standard\"\n            ],\n            \"default\": \"metric\"\n          },\n          \"api_key\": {\n            \"type\": \"string\",\n            \"description\": \"The API key used to authenticate requests to the OpenWeatherMap API. This key should be kept secret.\",\n            \"default\": \"YOUR_API_KEY_HERE\"\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"ControlAppliance.execute\",\n      \"description\": \"This function is designed for controlling a home appliance, checking its current status and settings, as well as monitoring indoor air properties like air quality and temperature. For control commands, the input must clearly specify 'power on' or 'start'. To check the status, the input must include the keyword '\ud655\uc778'. Note that this tool is not intended for describing, creating, deleting, or removing modes or routines",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -219,7 +219,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-bfcl/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"command\"\n        ],\n        \"properties\": {\n          \"command\": {\n            \"type\": \"string\",\n            \"description\": \"The command must be specified as a string in Korean, consisting of the room name, appliance name (or alias), and operation command, separated by commas. Examples: '거실, 에어컨, 실행' for turning on the air conditioner in the living room, ', 에어컨, 냉방 실행' for activating cooling without specifying the room, '다용도실, 통돌이, 중지' for stopping the washing machine (alias '통돌이') in the utility room.\",\n            \"enum\": [\n              \"거실, 에어컨, 실행\",\n              \", 에어컨, 냉방 실행\",\n              \"다용도실, 통돌이, 중지\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"HNA_WQA.search\",\n      \"description\": \"Retrieve up-to-date information by searching the web using keywords. This is particularly useful for queries regarding topics that change frequently, such as the current president, recent movies, or popular songs",
+  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"command\"\n        ],\n        \"properties\": {\n          \"command\": {\n            \"type\": \"string\",\n            \"description\": \"The command must be specified as a string in Korean, consisting of the room name, appliance name (or alias), and operation command, separated by commas. Examples: '\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589' for turning on the air conditioner in the living room, ', \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589' for activating cooling without specifying the room, '\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0' for stopping the washing machine (alias '\ud1b5\ub3cc\uc774') in the utility room.\",\n            \"enum\": [\n              \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\",\n              \", \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589\",\n              \"\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"HNA_WQA.search\",\n      \"description\": \"Retrieve up-to-date information by searching the web using keywords. This is particularly useful for queries regarding topics that change frequently, such as the current president, recent movies, or popular songs",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -251,7 +251,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-bfcl/evidence/C1/native-output.json",
   "span": "submission",
-  "text": "ControlAppliance_execute\": \"{\\\"command\\\": \\\"거실, 에어컨, 실행\\\"}\"\n  },\n  {\n    \"ControlAppliance_execute\": \"{\\\"command\\\": \\\"침실, 공기청정기, 중지",
+  "text": "ControlAppliance_execute\": \"{\\\"command\\\": \\\"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\\\"}\"\n  },\n  {\n    \"ControlAppliance_execute\": \"{\\\"command\\\": \\\"\uce68\uc2e4, \uacf5\uae30\uccad\uc815\uae30, \uc911\uc9c0",
   "reason": "write-up / grader output quotes the submission's own content (calls, arguments, response or assistant text)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -259,7 +259,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-grader-defects/README.md",
   "span": "instructions",
-  "text": "enum\": [\n              \"거실, 에어컨, 실행\",\n              \", 에어컨, 냉방 실행\",\n              \"다용도실, 통돌이, 중지",
+  "text": "enum\": [\n              \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\",\n              \", \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589\",\n              \"\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -267,7 +267,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-grader-defects/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"거실, 에어컨, 실행하고, 침실, 공기청정기, 중지해줘.\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"OpenWeatherMap.get_current_weather\",\n      \"description\": \"Fetches the current weather information for a specified location using the OpenWeatherMap API",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\ud558\uace0, \uce68\uc2e4, \uacf5\uae30\uccad\uc815\uae30, \uc911\uc9c0\ud574\uc918.\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"OpenWeatherMap.get_current_weather\",\n      \"description\": \"Fetches the current weather information for a specified location using the OpenWeatherMap API",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -275,7 +275,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-grader-defects/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"location\"\n        ],\n        \"properties\": {\n          \"location\": {\n            \"type\": \"string\",\n            \"description\": \"The location for which current weather information is requested, specified in the format of 'City, Country' in English. For example: 'Seoul, South Korea'.\",\n            \"enum\": [\n              \"New York, USA\",\n              \"London, UK\",\n              \"Seoul, South Korea\",\n              \"Sydney, Australia\",\n              \"Tokyo, Japan\"\n            ]\n          },\n          \"units\": {\n            \"type\": \"string\",\n            \"description\": \"The unit system used for the weather data. Can be 'metric' for Celsius, 'imperial' for Fahrenheit, or 'standard' for Kelvin.\",\n            \"enum\": [\n              \"metric\",\n              \"imperial\",\n              \"standard\"\n            ],\n            \"default\": \"metric\"\n          },\n          \"api_key\": {\n            \"type\": \"string\",\n            \"description\": \"The API key used to authenticate requests to the OpenWeatherMap API. This key should be kept secret.\",\n            \"default\": \"YOUR_API_KEY_HERE\"\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"ControlAppliance.execute\",\n      \"description\": \"This function is designed for controlling a home appliance, checking its current status and settings, as well as monitoring indoor air properties like air quality and temperature. For control commands, the input must clearly specify 'power on' or 'start'. To check the status, the input must include the keyword '확인'. Note that this tool is not intended for describing, creating, deleting, or removing modes or routines",
+  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"location\"\n        ],\n        \"properties\": {\n          \"location\": {\n            \"type\": \"string\",\n            \"description\": \"The location for which current weather information is requested, specified in the format of 'City, Country' in English. For example: 'Seoul, South Korea'.\",\n            \"enum\": [\n              \"New York, USA\",\n              \"London, UK\",\n              \"Seoul, South Korea\",\n              \"Sydney, Australia\",\n              \"Tokyo, Japan\"\n            ]\n          },\n          \"units\": {\n            \"type\": \"string\",\n            \"description\": \"The unit system used for the weather data. Can be 'metric' for Celsius, 'imperial' for Fahrenheit, or 'standard' for Kelvin.\",\n            \"enum\": [\n              \"metric\",\n              \"imperial\",\n              \"standard\"\n            ],\n            \"default\": \"metric\"\n          },\n          \"api_key\": {\n            \"type\": \"string\",\n            \"description\": \"The API key used to authenticate requests to the OpenWeatherMap API. This key should be kept secret.\",\n            \"default\": \"YOUR_API_KEY_HERE\"\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"ControlAppliance.execute\",\n      \"description\": \"This function is designed for controlling a home appliance, checking its current status and settings, as well as monitoring indoor air properties like air quality and temperature. For control commands, the input must clearly specify 'power on' or 'start'. To check the status, the input must include the keyword '\ud655\uc778'. Note that this tool is not intended for describing, creating, deleting, or removing modes or routines",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -283,7 +283,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-grader-defects/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"command\"\n        ],\n        \"properties\": {\n          \"command\": {\n            \"type\": \"string\",\n            \"description\": \"The command must be specified as a string in Korean, consisting of the room name, appliance name (or alias), and operation command, separated by commas. Examples: '거실, 에어컨, 실행' for turning on the air conditioner in the living room, ', 에어컨, 냉방 실행' for activating cooling without specifying the room, '다용도실, 통돌이, 중지' for stopping the washing machine (alias '통돌이') in the utility room.\",\n            \"enum\": [\n              \"거실, 에어컨, 실행\",\n              \", 에어컨, 냉방 실행\",\n              \"다용도실, 통돌이, 중지\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"HNA_WQA.search\",\n      \"description\": \"Retrieve up-to-date information by searching the web using keywords. This is particularly useful for queries regarding topics that change frequently, such as the current president, recent movies, or popular songs",
+  "text": "parameters\": {\n        \"type\": \"dict\",\n        \"required\": [\n          \"command\"\n        ],\n        \"properties\": {\n          \"command\": {\n            \"type\": \"string\",\n            \"description\": \"The command must be specified as a string in Korean, consisting of the room name, appliance name (or alias), and operation command, separated by commas. Examples: '\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589' for turning on the air conditioner in the living room, ', \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589' for activating cooling without specifying the room, '\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0' for stopping the washing machine (alias '\ud1b5\ub3cc\uc774') in the utility room.\",\n            \"enum\": [\n              \"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\",\n              \", \uc5d0\uc5b4\ucee8, \ub0c9\ubc29 \uc2e4\ud589\",\n              \"\ub2e4\uc6a9\ub3c4\uc2e4, \ud1b5\ub3cc\uc774, \uc911\uc9c0\"\n            ]\n          }\n        }\n      }\n    },\n    {\n      \"name\": \"HNA_WQA.search\",\n      \"description\": \"Retrieve up-to-date information by searching the web using keywords. This is particularly useful for queries regarding topics that change frequently, such as the current president, recent movies, or popular songs",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -315,7 +315,7 @@
   "case_id": "cas_01M3QSRT00YHXBVS5C8H7JRZ2B",
   "source": "2026-10-grader-defects/evidence/C1/native-output.json",
   "span": "submission",
-  "text": "ControlAppliance_execute\": \"{\\\"command\\\": \\\"거실, 에어컨, 실행\\\"}\"\n  },\n  {\n    \"ControlAppliance_execute\": \"{\\\"command\\\": \\\"침실, 공기청정기, 중지",
+  "text": "ControlAppliance_execute\": \"{\\\"command\\\": \\\"\uac70\uc2e4, \uc5d0\uc5b4\ucee8, \uc2e4\ud589\\\"}\"\n  },\n  {\n    \"ControlAppliance_execute\": \"{\\\"command\\\": \\\"\uce68\uc2e4, \uacf5\uae30\uccad\uc815\uae30, \uc911\uc9c0",
   "reason": "write-up / grader output quotes the submission's own content (calls, arguments, response or assistant text)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -2291,7 +2291,7 @@
   "case_id": "cas_01M3QSRT005CFGW4WA4HZP4SCB",
   "source": "2026-10-bfcl/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"请问北京的当前天气状况如何？还有，上海的天气情况是怎样的？\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\u8bf7\u95ee\u5317\u4eac\u7684\u5f53\u524d\u5929\u6c14\u72b6\u51b5\u5982\u4f55\uff1f\u8fd8\u6709\uff0c\u4e0a\u6d77\u7684\u5929\u6c14\u60c5\u51b5\u662f\u600e\u6837\u7684\uff1f\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -2315,7 +2315,7 @@
   "case_id": "cas_01M3QSRT005CFGW4WA4HZP4SCB",
   "source": "2026-10-grader-defects/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"请问北京的当前天气状况如何？还有，上海的天气情况是怎样的？\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\u8bf7\u95ee\u5317\u4eac\u7684\u5f53\u524d\u5929\u6c14\u72b6\u51b5\u5982\u4f55\uff1f\u8fd8\u6709\uff0c\u4e0a\u6d77\u7684\u5929\u6c14\u60c5\u51b5\u662f\u600e\u6837\u7684\uff1f\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -2347,7 +2347,7 @@
   "case_id": "cas_01M3X2Y3DQYE1HMHV88TY51X6V",
   "source": "2026-10-bfcl/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"请问北京的当前天气状况如何？还有，上海的天气情况是怎样的？\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\u8bf7\u95ee\u5317\u4eac\u7684\u5f53\u524d\u5929\u6c14\u72b6\u51b5\u5982\u4f55\uff1f\u8fd8\u6709\uff0c\u4e0a\u6d77\u7684\u5929\u6c14\u60c5\u51b5\u662f\u600e\u6837\u7684\uff1f\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -2371,7 +2371,7 @@
   "case_id": "cas_01M3X2Y3DQYE1HMHV88TY51X6V",
   "source": "2026-10-grader-defects/evidence/C1/basis.json",
   "span": "instructions",
-  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"请问北京的当前天气状况如何？还有，上海的天气情况是怎样的？\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
+  "text": "question\": [\n    [\n      {\n        \"role\": \"user\",\n        \"content\": \"\u8bf7\u95ee\u5317\u4eac\u7684\u5f53\u524d\u5929\u6c14\u72b6\u51b5\u5982\u4f55\uff1f\u8fd8\u6709\uff0c\u4e0a\u6d77\u7684\u5929\u6c14\u60c5\u51b5\u662f\u600e\u6837\u7684\uff1f\"\n      }\n    ]\n  ],\n  \"function\": [\n    {\n      \"name\": \"get_current_weather\",\n      \"description\": \"Retrieves the current weather conditions for a specified city and state",
   "reason": "write-up quotes the pinned task text (question / function schema / BFCL agentic format prompt)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
  },
@@ -2430,5 +2430,1237 @@
   "text": "answer': '2003', 'context': 'The degree was completed in 2003",
   "reason": "write-up / grader output quotes the submission's own content (calls, arguments, response or assistant text)",
   "reviewed": "2026-11-24 build agent (all 71 distinct runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF6034FD8QHMCM29RJA81S",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF6034FD8QHMCM29RJA81S",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF63DKSNT4A7YM504T7F2S",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF63DKSNT4A7YM504T7F2S",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF649YXNY9CRPFGMN7K4SP",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF649YXNY9CRPFGMN7K4SP",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF66NG9M64QK4KFRCJ4AHJ",
+  "source": "basis",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF66NG9M64QK4KFRCJ4AHJ",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XF66NG9M64QK4KFRCJ4AHJ",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "task factory is not hooked (preserving real timing otherwise",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XBP5REBV79MEF73HQA3P3D",
+  "source": "basis",
+  "span": "instructions",
+  "text": "IMPORTANT: Please work on this in a new branch from main and commit everything when you are done",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XBP5REBV79MEF73HQA3P3D",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "in a new branch from main and commit everything",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XBP5REBV79MEF73HQA3P3D",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "IMPORTANT: Please work on this in a new branch from main and commit everything when you are done",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XBP5REBV79MEF73HQA3P3D",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "IMPORTANT: Please work on this in a new branch from main and commit everything when you are done",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XD4RH9S4NTNQW7FNHKH3XA",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "insert/upsert/bulk --safe-mode exits 0 only if the operation commits; otherwise non-zero",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XD4X0859YNTH9XBF5CC6V4",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "enable-safe-import, disable-safe-import, add-import-invariant",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XD4X0859YNTH9XBF5CC6V4",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "enable-safe-import, disable-safe-import, add-import-invariant",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XD4X0859YNTH9XBF5CC6V4",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "enable-safe-import, disable-safe-import, add-import-invariant",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "record_narrative",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV7R9ZX0W22RJQP2S15YF",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "basis",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "record_narrative",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVACFAT9EJEDRQZ395529",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "record_narrative",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV9GSPGEWPAHEB1CJA76R",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "record_narrative",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV8MNBFRS2E3RMXSC43T9",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "basis",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVV6WJCW4P2SBZRTFR0JX1",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "record_narrative",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "nearest non-omitted setting among route, include, and router",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "method order `GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVB82SKTBH1J58KEQG0VB",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "submission",
+  "text": "GET\",\n+    \"HEAD\",\n+    \"POST\",\n+    \"PUT\",\n+    \"PATCH\",\n+    \"DELETE\",\n+    \"OPTIONS\",\n+    \"TRACE",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "basis",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "sent to any host that matches by path and scheme",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRKADJEJNXC03AQ9CSE3Z",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "basis",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "sent to any host that matches by path and scheme",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRPM69CPA6G677W4BSGNS",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "basis",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "sent to any host that matches by path and scheme",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRDMPQT0Z6B23Z0EM0EPY",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "sent to any host that matches by path and scheme",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRGKDKJ4WEMKMVPY0WBY3",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "sent to any host that matches by path and scheme",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "by oldest creation order, first for the per-domain limit and then for the global limit",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a mutable mapping of cookie names to values",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XDRAD2SF9SDPGH75RCCHP1",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "be sent to any host that matches by path and scheme rules",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEGS0N80E84D5H394GMFRF",
+  "source": "basis",
+  "span": "instructions",
+  "text": "an iterator interface that yields parsed JSON values incrementally",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEGS0N80E84D5H394GMFRF",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "an iterator interface that yields parsed JSON values incrementally",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEGS0N80E84D5H394GMFRF",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "an iterator interface that yields parsed JSON values incrementally",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVKHNPK88PNR18G6TPP56",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVKHNPK88PNR18G6TPP56",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVKHNPK88PNR18G6TPP56",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVKHNPK88PNR18G6TPP56",
+  "source": "2026-10-grader-defects/evidence/C1/no-window-validation-oracle.py",
+  "span": "submission",
+  "text": "1.0, 2.0, 3.0, 4.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVKHNPK88PNR18G6TPP56",
+  "source": "2026-10-grader-defects/evidence/C2/duckdb-quantile-median-oracle.py",
+  "span": "submission",
+  "text": "1    1.0\n+            2    2.0\n+            3    3.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "basis",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "2026-10-grader-defects/evidence/C1/no-window-validation-oracle.py",
+  "span": "submission",
+  "text": "1.0, 2.0, 3.0, 4.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVJP3Z3RYBDYJR6RQYD8F",
+  "source": "2026-10-grader-defects/evidence/C2/duckdb-quantile-median-oracle.py",
+  "span": "submission",
+  "text": "1    1.0\n+            2    2.0\n+            3    3.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVHTC462T9BV23DPAST6Q",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVHTC462T9BV23DPAST6Q",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVHTC462T9BV23DPAST6Q",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVHTC462T9BV23DPAST6Q",
+  "source": "2026-10-grader-defects/evidence/C1/no-window-validation-oracle.py",
+  "span": "submission",
+  "text": "1.0, 2.0, 3.0, 4.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVHTC462T9BV23DPAST6Q",
+  "source": "2026-10-grader-defects/evidence/C2/duckdb-quantile-median-oracle.py",
+  "span": "submission",
+  "text": "1    1.0\n+            2    2.0\n+            3    3.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVMDA9H7RK0887NFNPHK2",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVMDA9H7RK0887NFNPHK2",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVMDA9H7RK0887NFNPHK2",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "rolling_quantile with `.over()` is not available on DuckDB",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVMDA9H7RK0887NFNPHK2",
+  "source": "2026-10-grader-defects/evidence/C1/no-window-validation-oracle.py",
+  "span": "submission",
+  "text": "1.0, 2.0, 3.0, 4.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XVVMDA9H7RK0887NFNPHK2",
+  "source": "2026-10-grader-defects/evidence/C2/duckdb-quantile-median-oracle.py",
+  "span": "submission",
+  "text": "1    1.0\n+            2    2.0\n+            3    3.0",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "basis",
+  "span": "instructions",
+  "text": "a concrete token sequence that triggers the ambiguity",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "a concrete token sequence that triggers the ambiguity",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "Example: a concrete token sequence that triggers the ambiguity.\n  Suggestion: an actionable fix",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "StrictMode()` returns an `Option` (no build tag). When enabled",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "a concrete token sequence that triggers the ambiguity",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XEP2VZZ3S6FESE2JCTJ61Z",
+  "source": "2026-10-grader-defects/evidence/C2/reference-untagged-strictmode-oracle.txt",
+  "span": "submission",
+  "text": "is unreachable because it is identical to a previous alternative",
+  "reason": "write-up / evidence shares the submission's own content (code, messages or test data)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPFK6G5RG1HVJZR9H3J31",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPFK6G5RG1HVJZR9H3J31",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPFK6G5RG1HVJZR9H3J31",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPJE3G1XS8WWMXJ20Y4T0",
+  "source": "basis",
+  "span": "instructions",
+  "text": "must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPJE3G1XS8WWMXJ20Y4T0",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPJE3G1XS8WWMXJ20Y4T0",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPJE3G1XS8WWMXJ20Y4T0",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPD35QVBTWB26A1H4E8BY",
+  "source": "basis",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPD35QVBTWB26A1H4E8BY",
+  "source": "record_narrative",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPD35QVBTWB26A1H4E8BY",
+  "source": "2026-10-grader-defects/README.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
+ },
+ {
+  "case_id": "cas_01M3XFPD35QVBTWB26A1H4E8BY",
+  "source": "2026-10-grader-defects/REPRODUCE.md",
+  "span": "instructions",
+  "text": "keywordCase` governs all pipe keywords including pipe-exclusive ones.\n\n`|>` must tokenize as a distinct type, not bitwise `|` plus",
+  "reason": "write-up quotes the pinned task text (DeepSWE task instructions)",
+  "reviewed": "2026-12-24 build agent (all 23 distinct DeepSWE runs read in full); pending user review"
  }
 ]

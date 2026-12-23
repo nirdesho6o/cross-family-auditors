@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from auditors.prompt import render  # noqa: E402
-from auditors.run import (ADAPTERS, Fatal, OverContext, QuotaExhausted, Retryable, inferred_reasoning_tokens, check_runnable, load_config, load_dotenv,
+from auditors.run import (ADAPTERS, ROUTES, Fatal, OverContext, QuotaExhausted, Retryable, inferred_reasoning_tokens, check_runnable, load_config, load_dotenv,
                           reasoning_tokens, select_cases)  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,10 +26,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--benchmarks", default="bfcl")
     ap.add_argument("--models")
+    ap.add_argument("--routes", action="store_true", help="use the route overrides of PREREG s11 2026-12-24")
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "access_check.json"))
     a = ap.parse_args()
     load_dotenv()
-    cfg = load_config()
+    cfg = load_config(routes=ROUTES if a.routes else None)
     names = a.models.split(",") if a.models else list(cfg)
     largest = {}
     for b in a.benchmarks.split(","):
@@ -69,7 +70,8 @@ def main():
                        ping_reasoning_tokens=reasoning_tokens(o.get("usage")),
                        ping_reasoning_tokens_inferred=inferred_reasoning_tokens(o.get("usage")),
                        ping_reasoning_source=o.get("reasoning_source"),
-                       ping_reasoning_chars=len(o.get("reasoning_text") or ""))
+                       ping_reasoning_chars=len(o.get("reasoning_text") or ""),
+                       served_provider=o.get("served_provider"), provider_rate_check=o.get("provider_rate_check"))
             # Weak evidence only (a trivial prompt may need little reasoning); the dry run is the real check.
             if row["reasoning_mode"] == "on_via_params" and not row["ping_reasoning_tokens"] and not row["ping_reasoning_chars"]:
                 row["reasoning_check"] = "NO_REASONING_SEEN: switch may be ignored; user decides on reclassification"

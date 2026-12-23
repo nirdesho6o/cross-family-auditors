@@ -8,3 +8,5 @@ results/.gemini_daily.lock
 venv*/
 .venv/
 leakage.xml
+results/deepswe/.*.lock
+results/rerouted/.*.lock

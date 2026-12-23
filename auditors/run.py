@@ -9,17 +9,25 @@ response made under other settings is never reused. The file is append-only: eve
 logged and never dropped. A key counts as done when it has an `ok` or `over_context` line; keys
 with only error lines are retried on the next run.
 
+DeepSWE (PREREG s11 2026-12-24): responses go to results/deepswe/ and stay unread until the answerability labels are
+frozen (tag labels-frozen-deepswe). There the runner is blind: next to each raw file it writes keys_<raw file> (cache key,
+status, time, provider error text; no response, verdict or usage) and resumes from that file alone, never opening the raw
+file to read it, and it logs no verdict. load_cache and the scripts refuse the folder until the tag exists.
+
 Usage:
   python3 -m auditors.run --models glm-5.3 --benchmark bfcl --cases ID1,ID2 [--limit N] [--dry]
+  python3 -m auditors.run --models gemma-4-31b-it --benchmark deepswe --routes [--replicate 2]
 """
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
 import random
 import re
+import subprocess
 import threading
 import time
 import urllib.error
@@ -29,6 +37,10 @@ from auditors.prompt import TEMPLATE_VERSION, parse, prompt_hash, render
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "results", "raw.jsonl")
+ROUTES = os.path.join(ROOT, "config", "routes_2026-12-24.json")
+DEEPSWE_DIR = os.path.join(ROOT, "results", "deepswe")
+REROUTED_DIR = os.path.join(ROOT, "results", "rerouted")
+LABELS_TAG = "labels-frozen-deepswe"
 _lock = threading.Lock()
 
 
@@ -60,12 +72,34 @@ def load_dotenv(path=os.path.join(ROOT, ".env")):
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def load_config(path=os.path.join(ROOT, "config", "models.json")):
+def load_config(path=os.path.join(ROOT, "config", "models.json"), routes=None):
+    """Model settings by name. routes: a route-override file (ROUTES) whose fields replace the model's own."""
     cfg = json.load(open(path))
     out = {}
     for m in cfg["models"]:
         out[m["name"]] = {**cfg["defaults"], **m}
+    for name, over in (json.load(open(routes))["models"] if routes else {}).items():
+        out[name] = {**out[name], **over}
     return out
+
+
+# ---------------------------------------------------------------- DeepSWE blindness
+
+def is_blind(path):
+    return os.path.realpath(path).startswith(os.path.realpath(DEEPSWE_DIR) + os.sep)
+
+
+def labels_frozen():
+    """Commit of refs/tags/labels-frozen-deepswe, or None."""
+    r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "--quiet", f"refs/tags/{LABELS_TAG}^{{commit}}"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def refuse_unfrozen(path):
+    """Every reader of response records calls this first: results/deepswe/ is closed until the labels are frozen."""
+    if is_blind(os.path.join(path, "x")) and not labels_frozen():
+        raise PermissionError(f"DeepSWE responses are closed until tag {LABELS_TAG} exists: {path}")
 
 
 REASONING_MODES = ("on_via_params", "always_on", "always_off")
@@ -223,6 +257,7 @@ ADAPTERS = {"openai_chat": openai_chat}
 # ---------------------------------------------------------------- cache
 
 def load_cache(path=RAW):
+    refuse_unfrozen(path)
     done, errors = {}, {}
     if os.path.exists(path):
         for l in open(path):
@@ -239,8 +274,63 @@ def load_cache(path=RAW):
 
 def append(rec, path=RAW):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if is_blind(path):
+        return append_blind(rec, path)
     with _lock, open(path, "a") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+KEY_FIELDS = ("model", "case_id", "prompt_hash", "settings_hash", "replicate", "status", "attempt", "ts", "error")
+
+
+def keys_path(path):
+    return os.path.join(os.path.dirname(path), "keys_" + os.path.basename(path))
+
+
+def _count_lines(path):
+    """Newlines in a file, counted on bytes: nothing is decoded or parsed."""
+    if not os.path.exists(path):
+        return 0
+    with open(path, "rb") as f:
+        return sum(b.count(b"\n") for b in iter(lambda: f.read(1 << 20), b""))
+
+
+class _FileLock:
+    """Several runner processes (Gemini and Gemma) append to one file, so appends hold a lock across processes."""
+    def __init__(self, path):
+        self.path = os.path.join(os.path.dirname(path), ".append.lock")
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.f = open(self.path, "w")
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+
+    def __exit__(self, *a):
+        self.f.close()
+
+
+def append_blind(rec, path):
+    with _lock, _FileLock(path):
+        for p, r in ((path, rec), (keys_path(path), {k: rec[k] for k in KEY_FIELDS if k in rec})):
+            with open(p, "a") as f:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def load_keys(path):
+    """Records of keys_<raw file>. Refused if it does not have one line per raw record (a crash between the two
+    writes): resuming then could call a finished case again."""
+    with _FileLock(path):
+        n_raw, n_keys = _count_lines(path), _count_lines(keys_path(path))
+        if n_raw != n_keys:
+            raise RuntimeError(f"{path} has {n_raw} records but its key file has {n_keys}; repair before resuming")
+        return [json.loads(l) for l in open(keys_path(path))] if n_keys else []
+
+
+def done_keys(path):
+    if not is_blind(path):
+        return set(load_cache(path)[0])
+    return {(r["model"], r["case_id"], r["prompt_hash"], r["settings_hash"], r["replicate"])
+            for r in load_keys(path) if r["status"] in ("ok", "over_context")}
 
 
 # ---------------------------------------------------------------- one call
@@ -325,7 +415,7 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
 
 
 def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print, replicate=1):
-    done, _ = load_cache(path)
+    done, blind = done_keys(path), is_blind(path)
     for name in models:
         m = cfg[name]
         sh = settings_hash(m)
@@ -336,7 +426,7 @@ def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print,
             recs = list(ex.map(lambda c: call_one(m, c, adapter, path, sleep, stop, replicate), todo))
         for rec in recs:
             if rec["status"] != "skipped_quota":
-                log(f"  {rec['case_id']} {rec['status']} parsed={rec.get('parsed')}"
+                log(f"  {rec['case_id']} {rec['status']}" + ("" if blind else f" parsed={rec.get('parsed')}")
                     + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted") else ""))
         if stop.is_set():
             left = sum(r["status"] in ("skipped_quota", "quota_exhausted") for r in recs)
@@ -354,6 +444,29 @@ def select_cases(benchmark=None, ids=None, limit=None):
     return rows[:limit] if limit else rows
 
 
+def default_raw(routes, benchmark, replicate):
+    if not routes:
+        return RAW
+    return os.path.join(DEEPSWE_DIR if benchmark == "deepswe" else REROUTED_DIR,
+                        "raw.jsonl" if replicate == 1 else f"raw_rep{replicate}.jsonl")
+
+
+def check_destination(raw, routes, models, benchmarks):
+    """PREREG s11 2026-12-24: DeepSWE only through the route file into results/deepswe/, nothing else there; the BFCL
+    re-run only for rerouted models into results/rerouted/; frozen raw files (listed in a manifest) are never appended to."""
+    d, name = os.path.split(os.path.realpath(raw))
+    if "deepswe" in benchmarks or is_blind(raw):
+        if benchmarks != {"deepswe"} or not routes or d != os.path.realpath(DEEPSWE_DIR):
+            raise SystemExit("DeepSWE runs need --routes and --benchmark deepswe, and write only to results/deepswe/")
+    elif routes:
+        over = {n for n, m in json.load(open(ROUTES))["models"].items() if "model" in m}
+        if d != os.path.realpath(REROUTED_DIR) or not set(models) <= over:
+            raise SystemExit(f"--routes on BFCL is for {sorted(over)} only and writes only to results/rerouted/")
+    man = os.path.join(d, "raw_manifest.json")
+    if os.path.exists(man) and name in json.load(open(man))["sha256"]:
+        raise SystemExit(f"{raw} is frozen (raw_manifest.json); write to another file")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", required=True)
@@ -361,19 +474,26 @@ def main():
     ap.add_argument("--cases")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--dry", action="store_true", help="render and list, no calls")
-    ap.add_argument("--raw", default=RAW, help="cache file (default results/raw.jsonl); use a separate file for exploratory re-runs")
+    ap.add_argument("--raw", help="cache file (default results/raw.jsonl; with --routes: results/deepswe/ or results/rerouted/, "
+                    "raw.jsonl or raw_rep2.jsonl); use a separate file for exploratory re-runs")
+    ap.add_argument("--routes", action="store_true", help="use the route overrides of PREREG s11 2026-12-24")
     ap.add_argument("--max-tokens", type=int, help="override max_tokens for every model (exploratory re-runs only)")
     ap.add_argument("--replicate", type=int, default=1, help="replicate pass index (1 = primary run); part of the cache key")
     a = ap.parse_args()
     load_dotenv()
-    cfg = load_config()
+    models = a.models.split(",")
+    cfg = load_config(routes=ROUTES if a.routes else None)
+    cases = select_cases(a.benchmark, a.cases, a.limit)
+    want = default_raw(a.routes, a.benchmark, a.replicate)
+    if a.routes and (a.max_tokens or os.path.realpath(a.raw or want) != os.path.realpath(want)):
+        raise SystemExit(f"--routes runs use the run settings and write to {want}")
+    a.raw = a.raw or want
+    check_destination(a.raw, a.routes, models, {c["benchmark"] for c in cases})
     if a.replicate != 1:
         assert os.path.abspath(a.raw) != os.path.abspath(RAW), "a replicate pass must write to a separate --raw file"
     if a.max_tokens:
         assert os.path.abspath(a.raw) != os.path.abspath(RAW), "--max-tokens override must write to a separate --raw file"
         cfg = {n: {**m, "max_tokens": a.max_tokens} for n, m in cfg.items()}
-    cases = select_cases(a.benchmark, a.cases, a.limit)
-    models = a.models.split(",")
     for n in models:
         check_runnable(cfg[n])
     if a.dry:

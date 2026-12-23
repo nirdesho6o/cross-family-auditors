@@ -92,11 +92,12 @@ def test_answerable_join_uses_final_label_yes(empty_real):
     assert all(all(x is None for x in v) for v in ds.verdicts.values())
 
 
-def test_deepswe_answerability_not_silently_false(empty_real):
-    """review-1 #1 (silent-drop half), review-2 #1: DeepSWE cases have no answerability label yet; loading them
+def test_deepswe_answerability_not_silently_false(empty_real, monkeypatch):
+    """review-1 #1 (silent-drop half), review-2 #1: DeepSWE cases without a final answerability label: loading them
     is refused instead of setting them to not answerable."""
+    monkeypatch.setattr(D, "deepswe_labels", lambda: {})          # past the label-freeze gate (s11 2026-12-24)
     with pytest.raises(ValueError, match="no answerability label.*deepswe: 71"):
-        empty_real(("bfcl", "deepswe"))
+        empty_real(("bfcl", "deepswe"), extended=True)
     empty_real(("bfcl",))                        # BFCL alone is fully labelled and still loads
 
 
