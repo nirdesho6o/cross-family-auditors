@@ -51,6 +51,8 @@ class Dataset:
     stratum: np.ndarray = None  # stratum per case (cases.jsonl), e.g. 'correct-accepted-control'; None if unknown
     answer_label: np.ndarray = None  # final answerability label per case ('yes'/'borderline'/'no'), None = unlabelled;
     #                                  the whole array None if the source records none (synthetic data)
+    self_disclosing: np.ndarray = None  # bool per case: the submission names its own defect (PREREG s11 2026-12-24,
+    #                                     analysis/disclosure.py); None = not recorded (nothing flagged)
 
     def subset(self, mask):
         mask = np.asarray(mask, bool)
@@ -58,7 +60,13 @@ class Dataset:
                        self.answerable[mask], self.benchmark[mask],
                        {m: v[mask] for m, v in self.verdicts.items()}, dict(self.meta),
                        None if self.stratum is None else self.stratum[mask],
-                       None if self.answer_label is None else self.answer_label[mask])
+                       None if self.answer_label is None else self.answer_label[mask],
+                       None if self.self_disclosing is None else self.self_disclosing[mask])
+
+    def disclosing(self):
+        """Bool per case: flagged as self-disclosing (all False if not recorded)."""
+        return (np.zeros(len(self.case_ids), bool) if self.self_disclosing is None
+                else np.asarray(self.self_disclosing, bool))
 
     def answered(self, models):
         """Cases where every given model has a response (ok record; invalid counts as answered)."""
@@ -85,7 +93,8 @@ class Dataset:
         for c, x in subs.items():
             v[pos[c]] = x
         return Dataset(self.case_ids, self.labels, self.findings, self.answerable, self.benchmark,
-                       {**self.verdicts, model: v}, dict(self.meta), self.stratum, self.answer_label)
+                       {**self.verdicts, model: v}, dict(self.meta), self.stratum, self.answer_label,
+                       self.self_disclosing)
 
 
 def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1):
@@ -220,6 +229,7 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     sys.path.insert(0, ROOT)
     from auditors.prompt import prompt_hash, render
     from auditors.run import load_config, select_cases, settings_hash
+    from analysis.disclosure import check_flags
     cfg = load_config()
     if max_tokens:
         cfg = {n: {**m, "max_tokens": max_tokens} for n, m in cfg.items()}
@@ -251,4 +261,5 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
                    v, {"source": "real", "raw": raw, "replicate": replicate},
-                   np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object))
+                   np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object),
+                   np.array(check_flags(cases), bool))

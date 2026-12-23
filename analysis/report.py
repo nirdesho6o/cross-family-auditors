@@ -7,6 +7,8 @@
   5. Exploratory (labelled): P1 on all scorable cases (PREREG §7 lists all-vs-answerable as exploratory);
      excluding deepseek-v4-flash; per-model and pooled tables; per-pair table; 32k re-run; test-retest
      ceilings; gemini/gemma pair; with/without always-on models.
+  6. Sensitivity (PREREG §11 2026-12-24): P1, P1-extended, P2 and P3 with the self-disclosing cases put back;
+     sections 2-5 exclude them. Present only if the data has flagged cases.
 No accuracy is computed or written before section 2.
 
 Usage:
@@ -367,8 +369,9 @@ def stage(ds):
 
 
 def fail_cluster_sizes(ds):
-    """Sorted answerable FAIL cases per finding of a dataset: the cluster structure a coverage row must match."""
-    d = ds.subset(np.asarray(ds.answerable, bool) & (ds.labels == "fail"))
+    """Sorted answerable FAIL cases per finding of the primary population (self-disclosing cases excluded, PREREG s11
+    2026-12-24): the cluster structure a coverage row must match."""
+    d = ds.subset(np.asarray(ds.answerable, bool) & (ds.labels == "fail") & ~ds.disclosing())
     return sorted(collections.Counter(d.findings).values())
 
 
@@ -400,7 +403,13 @@ def confirmatory_gate(th, ds):
 
 def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot. A confirmatory
-    build passes confirmatory_gate first."""
+    build passes confirmatory_gate first. Self-disclosing cases (PREREG s11 2026-12-24) are dropped from both runs
+    before anything but the completion counts is computed; only section 6 puts them back."""
+    full1, full2 = run1, rep2
+    flagged = [c for c, k in zip(run1.case_ids, run1.disclosing()) if k]
+    if flagged:
+        run1 = run1.subset(~np.isin(run1.case_ids, flagged))
+        rep2 = rep2.subset(~np.isin(rep2.case_ids, flagged))
     pilot = pilot or is_pilot(run1)
     if not pilot:
         confirmatory_gate(th, run1)
@@ -421,7 +430,10 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
     L += [f"- `{k}`: {v}" for k, v in P.INTERPRETATIONS.items()] + [""]
 
     # 1
-    L += completion_section({"run 1": run1, "replicate 2": rep2}) + [""]
+    L += completion_section({"run 1": full1, "replicate 2": full2}) + [""]
+    if flagged:
+        L += [f"**Self-disclosing submissions (PREREG §11 2026-12-24):** {len(flagged)} DeepSWE cases whose submission text "
+              "names its own defect are counted above but excluded from sections 2–5; section 6 puts them back.", ""]
 
     # 2
     L += ["## 2. P1 (primary, as pre-registered)", ""]
@@ -536,7 +548,33 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True):
                       f"Exploratory — P3 without the always-on models ({dropped}), {how}", pilot)
     if not pilot:                                   # PREREG s11 2026-12-19: confirmatory stage only
         L += difficulty_lines(run1, th)
+    if flagged:
+        L += sensitivity_lines(full1, th, len(flagged), pilot, ext)
     return "\n".join(L) + "\n"
+
+
+def sensitivity_lines(full, th, n_flagged, pilot, ext):
+    """PREREG s11 2026-12-24: the pre-registered analyses with the self-disclosing cases included."""
+    ans = full.subset(full.answerable)
+    tag = "Sensitivity (self-disclosing cases included)"
+    L = ["## 6. Sensitivity: self-disclosing cases included (PREREG §11 2026-12-24)", "",
+         f"Same analyses as sections 2–4 with the {n_flagged} flagged cases put back. Sections 2–4 decide; any verdict word below "
+         "only shows whether the outcome depends on the exclusion. CI coverage was simulated for the primary population, "
+         "not for this one.", ""]
+    L += p1_both(ans, MAJORITY, th, f"{tag} — P1, FAIL class, answerable cases", pilot)
+    votes = [("5-model vote", MAJORITY)]
+    if ext:
+        same_x, cross_x = extended_pair_sets()
+        for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+            L += p1_extended_lines(P.p1_extended(ans, same_x, cross_x, th, invalid=inv, pilot=pilot),
+                                   f"{tag} — P1-extended, FAIL class, answerable cases, {how}")
+        votes.append(("7-model vote", MAJORITY7))
+    for name, vote in votes:
+        for inv, how in (("error", "invalid = wrong vote"), ("exclude", "invalid excluded; ties dropped")):
+            L += p2_lines(P.p2(pass_class_population(ans), vote, th, invalid=inv), f"{tag} — P2, {name}, {how}", th, pilot)
+        for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+            L += p3_lines(P.p3(ans, vote, th, invalid=inv), f"{tag} — P3, {name}, {how}", pilot)
+    return L
 
 
 def difficulty_lines(run1, th, n_boot=None):
