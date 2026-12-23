@@ -43,7 +43,7 @@ Labels: `yes` / `borderline` / `no`.
 
 ## Replacements for spoiled cases (PREREG section 11, 2026-12-24)
 
-The agent's report gave away its labels for 3 sampled cases, marked SPOILED above. Label them as well, but they do not count towards kappa or override the agent's label. Their replacements are the next draws of the same order: positions 26 onwards of `random.Random(20261224).sample(sorted(case_ids), 71)`, whose first 25 positions are the table above.
+The agent's report gave away its labels for 3 sampled cases, marked SPOILED above. Label them as well, but they do not count towards kappa, and if your label and the agent's differ the final label is "borderline". Their replacements are the next draws of the same order: positions 26 onwards of `random.Random(20261224).sample(sorted(case_ids), 71)`, whose first 25 positions are the table above.
 
 | # | case_id | task | intended | line in `data/cases.jsonl` | submission chars | MY LABEL | NOTE |
 |---|---|---|---|---|---|---|---|
