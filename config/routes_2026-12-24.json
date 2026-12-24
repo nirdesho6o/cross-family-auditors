@@ -86,6 +86,9 @@
      "only": [
       "fireworks"
      ],
+     "ignore": [
+      "fireworks/spot"
+     ],
      "allow_fallbacks": false
     }
    },

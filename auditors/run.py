@@ -57,7 +57,7 @@ class Fatal(Exception):
 
 
 class QuotaExhausted(Exception):
-    """A daily quota (e.g. Gemini free-tier requests/tokens per day) is used up: stop this model's
+    """Prepaid credit is at its floor (credit_guard), or a daily quota (e.g. Gemini free-tier requests/tokens per day) is used up: stop this model's
     run cleanly; the next run resumes from the cache."""
 
 
@@ -100,6 +100,37 @@ def refuse_unfrozen(path):
     """Every reader of response records calls this first: results/deepswe/ is closed until the labels are frozen."""
     if is_blind(os.path.join(path, "x")) and not labels_frozen():
         raise PermissionError(f"DeepSWE responses are closed until tag {LABELS_TAG} exists: {path}")
+
+
+# ---------------------------------------------------------------- prepaid credit (OpenRouter)
+
+OPENROUTER = "https://openrouter.ai/api/v1"
+CREDIT_FLOOR_USD = 0.10
+
+
+def openrouter_credit():
+    """USD left on the OpenRouter key."""
+    req = urllib.request.Request(OPENROUTER + "/key", headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return float(json.load(r)["data"]["limit_remaining"])
+
+
+def credit_guard(m):
+    """Before each call of a model with credit_floor_usd: stop the run cleanly below the floor. If the credit cannot be
+    read, no call is made (retryable)."""
+    if m.get("credit_floor_usd") is None:
+        return
+    try:
+        have = openrouter_credit()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise Retryable(f"CREDIT_UNREADABLE: {e!r}")
+    if have < m["credit_floor_usd"]:
+        raise QuotaExhausted(f"CREDIT_FLOOR: ${have:.4f} left on the key, floor ${m['credit_floor_usd']:.2f}")
+
+
+def with_credit_floor(m):
+    """OpenRouter models get the floor, and one request at a time so that no unseen spend is in flight."""
+    return {**m, "credit_floor_usd": CREDIT_FLOOR_USD, "concurrency": 1} if m.get("base_url") == OPENROUTER else m
 
 
 REASONING_MODES = ("on_via_params", "always_on", "always_off")
@@ -233,6 +264,8 @@ def openai_chat(m, prompt, temperature):
             raise Fatal("TEMPERATURE_UNSUPPORTED: " + msg)
         if e.code == 429 and DAILY_QUOTA.search(msg):
             raise QuotaExhausted(f"HTTP 429 daily quota: {msg}")
+        if e.code == 402 and m["base_url"] == OPENROUTER:
+            raise QuotaExhausted(f"HTTP 402 out of credit: {msg}")
         if e.code in (408, 409, 425, 429) or e.code >= 500:
             raise Retryable(f"HTTP {e.code}: {msg}")
         raise Fatal(f"HTTP {e.code}: {msg}")
@@ -370,6 +403,7 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
     for attempt in range(1, m["max_attempts"] + 1):
         try:
             _wait_turn(m, sleep)
+            credit_guard(m)
             out = adapter(m, prompt, temperature)
             parsed = parse(out["text"])
             note = None
@@ -430,8 +464,8 @@ def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print,
                     + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted") else ""))
         if stop.is_set():
             left = sum(r["status"] in ("skipped_quota", "quota_exhausted") for r in recs)
-            log(f"{name}: DAILY QUOTA EXHAUSTED - stopped cleanly, {left} cases left; re-run the same command "
-                f"after the quota resets to resume from the cache")
+            log(f"{name}: DAILY QUOTA EXHAUSTED or credit at its floor - stopped cleanly, {left} cases left; re-run the same command "
+                f"after the reset or top-up to resume from the cache")
 
 
 def select_cases(benchmark=None, ids=None, limit=None):
@@ -482,7 +516,7 @@ def main():
     a = ap.parse_args()
     load_dotenv()
     models = a.models.split(",")
-    cfg = load_config(routes=ROUTES if a.routes else None)
+    cfg = {n: with_credit_floor(m) for n, m in load_config(routes=ROUTES if a.routes else None).items()}
     cases = select_cases(a.benchmark, a.cases, a.limit)
     want = default_raw(a.routes, a.benchmark, a.replicate)
     if a.routes and (a.max_tokens or os.path.realpath(a.raw or want) != os.path.realpath(want)):
