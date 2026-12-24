@@ -106,6 +106,7 @@ def refuse_unfrozen(path):
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 CREDIT_FLOOR_USD = 0.10
+EXIT_STOPPED = 3                                 # exit code of a run stopped by a quota or by credit
 
 
 def openrouter_credit():
@@ -449,7 +450,8 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
 
 
 def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print, replicate=1):
-    done, blind = done_keys(path), is_blind(path)
+    """Returns the models stopped by a quota or by credit."""
+    done, blind, stopped = done_keys(path), is_blind(path), []
     for name in models:
         m = cfg[name]
         sh = settings_hash(m)
@@ -466,6 +468,8 @@ def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print,
             left = sum(r["status"] in ("skipped_quota", "quota_exhausted") for r in recs)
             log(f"{name}: DAILY QUOTA EXHAUSTED or credit at its floor - stopped cleanly, {left} cases left; re-run the same command "
                 f"after the reset or top-up to resume from the cache")
+            stopped.append(name)
+    return stopped
 
 
 def select_cases(benchmark=None, ids=None, limit=None):
@@ -535,7 +539,8 @@ def main():
             p = render(c)
             print(c["case_id"], c["task"], len(p), prompt_hash(p))
         return
-    run(models, cases, cfg, path=a.raw, replicate=a.replicate)
+    if run(models, cases, cfg, path=a.raw, replicate=a.replicate):
+        raise SystemExit(EXIT_STOPPED)
 
 
 if __name__ == "__main__":

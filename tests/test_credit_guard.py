@@ -1,11 +1,13 @@
 """PREREG s11 2026-12-25: OpenRouter credit floor and tier pin. No network."""
 import os
+import subprocess
 import sys
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from auditors import run as R  # noqa: E402
+from scripts import openrouter_queue as Q  # noqa: E402
 
 CFG = R.load_config(routes=R.ROUTES)
 CASES = R.select_cases("deepswe")
@@ -44,3 +46,23 @@ def test_floor_only_on_openrouter_models_and_hash_unchanged():
 
 def test_ultra_excludes_the_spot_tier():
     assert CFG["nemotron-3-ultra"]["request_extra"]["provider"] == {"only": ["fireworks"], "ignore": ["fireworks/spot"], "allow_fallbacks": False}
+
+
+def test_run_reports_a_credit_stop(monkeypatch, tmp_path):
+    def refused(*a):
+        raise R.QuotaExhausted("HTTP 402 out of credit")
+    m = CFG["nemotron-3-ultra"]
+    args = ([m["name"]], CASES[:2], CFG)
+    assert R.run(*args, refused, str(tmp_path / "a.jsonl"), lambda s: None, lambda *a: None) == [m["name"]]
+    assert R.run(*args, lambda *a: OK, str(tmp_path / "b.jsonl"), lambda s: None, lambda *a: None) == []
+
+
+def test_queue_starts_no_later_step_after_a_credit_stop(monkeypatch):
+    calls = []
+    monkeypatch.setattr(sys, "argv", ["q"])
+    monkeypatch.setattr(R, "load_dotenv", lambda: None)
+    monkeypatch.setattr(R, "openrouter_credit", lambda: 0.14)
+    monkeypatch.setattr(Q, "left", lambda *a: (5, 71))
+    monkeypatch.setattr(Q.subprocess, "run", lambda c, **k: calls.append(c) or subprocess.CompletedProcess(c, R.EXIT_STOPPED))
+    Q.main()
+    assert len(calls) == 1

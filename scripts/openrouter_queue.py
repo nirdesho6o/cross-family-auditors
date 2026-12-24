@@ -51,8 +51,12 @@ def main():
                 log("credit below the floor: stopped")
                 return status(cfg)
             log(f"start {model} {bench} replicate {rep}")
-            subprocess.run([sys.executable, "-u", "-m", "auditors.run", "--models", model, "--benchmark", bench, "--routes",
-                            "--replicate", str(rep)], cwd=ROOT, check=True)
+            r = subprocess.run([sys.executable, "-u", "-m", "auditors.run", "--models", model, "--benchmark", bench, "--routes",
+                            "--replicate", str(rep)], cwd=ROOT)
+            if r.returncode == R.EXIT_STOPPED:   # floor reached, or OpenRouter refused for lack of credit (402)
+                log("stopped by credit: later steps are not started")
+                return status(cfg)
+            r.check_returncode()
     log("queue finished")
     status(cfg)
 
