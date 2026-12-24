@@ -34,12 +34,13 @@ FROZEN2_TAG = "data-frozen-v2"
 FROZEN2_REF = "refs/tags/" + FROZEN2_TAG
 FROZEN2_COMMIT = "4955e9d7bc93e818de11008b465fe8161f3210f4"   # results/extended/raw_manifest.json, tagged 2026-12-15
 FROZEN2_MANIFEST_SHA256 = "70d4bb10b3ed95ad3efef66e462d92b1f63f176f7f0e661f64bf5af8c990575d"
-# PREREG s11 2026-12-24 (routes, blindness): all DeepSWE responses (results/deepswe/) and the three rerouted models' BFCL
+# PREREG s11 2026-12-24 (routes, blindness): all DeepSWE responses (results/deepswe/) and the two rerouted models' BFCL
 # re-run (results/rerouted/) get their own manifests, frozen together by tag data-frozen-v3 after the last call and pinned
 # here. DeepSWE responses are also refused until tag labels-frozen-deepswe holds the final answerability labels.
 DEEPSWE_RESULTS = os.path.join(ROOT, "results", "deepswe")
 REROUTED_RESULTS = os.path.join(ROOT, "results", "rerouted")
-REROUTED_MODELS = ["qwen3.8-27b", "deepseek-v4-flash", "nemotron-3-ultra"]
+REROUTED_MODELS = ["qwen3.8-27b", "deepseek-v4-flash"]   # nemotron-3-ultra went back to its original route, s11 2026-12-25:
+#   its OpenRouter responses (53 DeepSWE, 1 BFCL) have another settings hash, so verdicts_from_records never takes them
 FROZEN3_TAG = "data-frozen-v3"
 FROZEN3_REF = "refs/tags/" + FROZEN3_TAG
 FROZEN3_COMMIT = None
@@ -261,7 +262,7 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     from results/extended/<same file name> (data-frozen-v2) and merged in; each file is read only for its own
     models.
     PREREG s11 2026-12-24: with DeepSWE, every model's DeepSWE verdicts come from results/deepswe/ (after the label-freeze
-    check), and the three rerouted models' BFCL verdicts from results/rerouted/ (bfcl_route='new', the default with
+    check), and the two rerouted models' BFCL verdicts from results/rerouted/ (bfcl_route='new', the default with
     DeepSWE) or, for the sensitivity analysis, from the frozen files (bfcl_route='old', the default for BFCL alone)."""
     deepswe = "deepswe" in benchmarks
     bfcl_route = bfcl_route or ("new" if deepswe else "old")

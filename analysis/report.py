@@ -9,7 +9,7 @@
      ceilings; gemini/gemma pair; with/without always-on models.
   6. Sensitivity (PREREG §11 2026-12-24): P1, P1-extended, P2 and P3 with the self-disclosing cases put back;
      sections 2-5 exclude them. Present only if the data has flagged cases.
-  7. Routes (PREREG §11 2026-12-24; confirmatory stage): the same analyses with the three rerouted models' BFCL
+  7. Routes (PREREG §11 2026-12-24; confirmatory stage): the same analyses with the two rerouted models' BFCL
      verdicts from their old routes, and each one's old-vs-new-route agreement on BFCL (exploratory).
 No accuracy is computed or written before section 2.
 

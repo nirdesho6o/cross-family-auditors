@@ -1,4 +1,5 @@
 """PREREG s11 2026-12-25: OpenRouter credit floor and tier pin. No network."""
+import json
 import os
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from auditors import run as R  # noqa: E402
-from scripts import openrouter_queue as Q  # noqa: E402
+from scripts import paid_queue as Q  # noqa: E402
 
 CFG = R.load_config(routes=R.ROUTES)
 CASES = R.select_cases("deepswe")
@@ -39,13 +40,17 @@ def test_no_call_when_credit_cannot_be_read(monkeypatch, tmp_path):
 
 def test_floor_only_on_openrouter_models_and_hash_unchanged():
     got = {n: R.with_credit_floor(m) for n, m in CFG.items()}
-    assert {n for n, m in got.items() if "credit_floor_usd" in m} == {"mistral-small-2603", "nemotron-3-ultra"}
+    assert {n for n, m in got.items() if "credit_floor_usd" in m} == {"mistral-small-2603"}
     assert all(R.settings_hash(got[n]) == R.settings_hash(CFG[n]) for n in CFG)
-    assert all(got[n]["concurrency"] == 1 for n in ("mistral-small-2603", "nemotron-3-ultra"))
+    assert got["mistral-small-2603"]["concurrency"] == 1
 
 
-def test_ultra_excludes_the_spot_tier():
-    assert CFG["nemotron-3-ultra"]["request_extra"]["provider"] == {"only": ["fireworks"], "ignore": ["fireworks/spot"], "allow_fallbacks": False}
+def test_ultra_is_on_its_original_route():
+    """s11 2026-12-25: same request as the frozen BFCL records, so the 53 OpenRouter responses do not count as done."""
+    assert CFG["nemotron-3-ultra"] == R.load_config()["nemotron-3-ultra"]
+    assert R.settings_hash(CFG["nemotron-3-ultra"]) == "0b8dbb89d0f3"
+    old = {**CFG["nemotron-3-ultra"], **json.load(open(R.ROUTES))["superseded"]["nemotron-3-ultra"]}
+    assert R.settings_hash(old) != "0b8dbb89d0f3"
 
 
 def test_run_reports_a_credit_stop(monkeypatch, tmp_path):
@@ -59,10 +64,7 @@ def test_run_reports_a_credit_stop(monkeypatch, tmp_path):
 
 def test_queue_starts_no_later_step_after_a_credit_stop(monkeypatch):
     calls = []
-    monkeypatch.setattr(sys, "argv", ["q"])
-    monkeypatch.setattr(R, "load_dotenv", lambda: None)
-    monkeypatch.setattr(R, "openrouter_credit", lambda: 0.14)
     monkeypatch.setattr(Q, "left", lambda *a: (5, 71))
     monkeypatch.setattr(Q.subprocess, "run", lambda c, **k: calls.append(c) or subprocess.CompletedProcess(c, R.EXIT_STOPPED))
-    Q.main()
+    Q.main(["nemotron-3-ultra:deepswe:1", "nemotron-3-ultra:deepswe:2"])
     assert len(calls) == 1

@@ -265,7 +265,7 @@ def openai_chat(m, prompt, temperature):
             raise Fatal("TEMPERATURE_UNSUPPORTED: " + msg)
         if e.code == 429 and DAILY_QUOTA.search(msg):
             raise QuotaExhausted(f"HTTP 429 daily quota: {msg}")
-        if e.code == 402 and m["base_url"] == OPENROUTER:
+        if e.code == 402:
             raise QuotaExhausted(f"HTTP 402 out of credit: {msg}")
         if e.code in (408, 409, 425, 429) or e.code >= 500:
             raise Retryable(f"HTTP {e.code}: {msg}")

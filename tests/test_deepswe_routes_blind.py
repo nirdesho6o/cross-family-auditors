@@ -23,7 +23,7 @@ quiet = dict(sleep=lambda s: None, log=lambda *a: None)
 
 # ---------------------------------------------------------------- routes
 
-def test_only_the_three_rerouted_models_change_settings_hash():
+def test_only_the_rerouted_models_change_settings_hash():
     assert {n for n in OLD if R.settings_hash(OLD[n]) != R.settings_hash(NEW[n])} == set(D.REROUTED_MODELS)
     for n in D.REROUTED_MODELS:
         for k in ("reasoning", "temperature", "max_tokens", "family", "name"):

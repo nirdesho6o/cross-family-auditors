@@ -1,8 +1,9 @@
 {
  "_comment": [
-  "Route overrides, PREREG s11 2026-12-24 (route entry). Used by every DeepSWE call and by the BFCL re-run of the three rerouted models (auditors.run --routes). config/models.json is unchanged, so the settings hashes of the frozen BFCL records still match.",
+  "Route overrides, PREREG s11 2026-12-24 (route entry). Used by every DeepSWE call and by the BFCL re-run of the two rerouted models (auditors.run --routes). config/models.json is unchanged, so the settings hashes of the frozen BFCL records still match.",
   "Each entry replaces the named fields of that model's entry in config/models.json; models not listed keep theirs. reasoning is copied unchanged from config/models.json. min_interval_s is not part of settings_hash.",
-  "expected_provider.name of the two HF routes is the router listing's provider_name; the access check confirms the name returned in responses before any case is run."
+  "expected_provider.name of the two HF routes is the router listing's provider_name; the access check confirms the name returned in responses before any case is run.",
+  "2026-12-25 (PREREG s11): nemotron-3-ultra is back on its original route in config/models.json. Its OpenRouter override is kept under 'superseded' (not read by the runner): it is the route of 53 DeepSWE responses and 1 BFCL response kept as sensitivity data."
  ],
  "models": {
   "qwen3.8-27b": {
@@ -65,6 +66,11 @@
    },
    "concurrency": 2
   },
+  "gemma-4-31b-it": {
+   "min_interval_s": 65
+  }
+ },
+ "superseded": {
   "nemotron-3-ultra": {
    "provider": "openrouter:fireworks",
    "model": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -100,9 +106,6 @@
     "note": "HF router metadata: high|medium|none (default high). Provider and precision differ from nemotron-3-super (PREREG s11). PREREG s11 2026-12-15; IDs from results/model_lists/ (2026-12-15)"
    },
    "concurrency": 2
-  },
-  "gemma-4-31b-it": {
-   "min_interval_s": 65
   }
  }
 }
