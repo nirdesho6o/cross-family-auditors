@@ -3,6 +3,7 @@
   "Route overrides, PREREG s11 2026-12-24 (route entry). Used by every DeepSWE call and by the BFCL re-run of the two rerouted models (auditors.run --routes). config/models.json is unchanged, so the settings hashes of the frozen BFCL records still match.",
   "Each entry replaces the named fields of that model's entry in config/models.json; models not listed keep theirs. reasoning is copied unchanged from config/models.json. min_interval_s is not part of settings_hash.",
   "expected_provider.name of the two HF routes is the router listing's provider_name; the access check confirms the name returned in responses before any case is run.",
+  "2026-12-25 (PREREG s11): deepseek-v4-flash requests DeepInfra's standard tier explicitly (request_extra.service_tier, not part of settings_hash).",
   "2026-12-25 (PREREG s11): nemotron-3-ultra is back on its original route in config/models.json. Its OpenRouter override is kept under 'superseded' (not read by the runner): it is the route of 53 DeepSWE responses and 1 BFCL response kept as sensitivity data."
  ],
  "models": {
@@ -55,7 +56,8 @@
    "request_extra": {
     "provider": {
      "allow_fallbacks": false
-    }
+    },
+    "service_tier": "default"
    },
    "reasoning": {
     "mode": "on_via_params",

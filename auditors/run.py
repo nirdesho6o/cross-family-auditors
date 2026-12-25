@@ -281,7 +281,7 @@ def openai_chat(m, prompt, temperature):
     try:
         served, rate = check_provider(m, o)
     except (Retryable, ProviderMismatch) as e:
-        e.billing = billing(o.get("usage"), o.get("provider"))
+        e.billing = billing(o.get("usage"), o.get("provider"), o.get("service_tier"))
         raise
     ch = (o.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
@@ -292,14 +292,16 @@ def openai_chat(m, prompt, temperature):
             "usage": o.get("usage"), "model_version": o.get("model"),
             "reasoning_text": reasoning or thought or "",
             "reasoning_source": "field" if reasoning else ("inline_thought_tag" if thought else None),
-            "served_provider": served if served is not None else o.get("provider"), "provider_rate_check": rate}
+            "served_provider": served if served is not None else o.get("provider"), "provider_rate_check": rate,
+            "service_tier": o.get("service_tier")}
 
 
-def billing(usage, provider):
-    """Billing metadata of one response: no text."""
+def billing(usage, provider, tier=None):
+    """Billing metadata of one response: no text. tier: the service tier the provider says it applied, if it says so."""
     u = usage or {}
     return {"billed_cost": u.get("cost"), "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": u.get("completion_tokens"),
-            "cached_tokens": (u.get("prompt_tokens_details") or {}).get("cached_tokens"), "served_provider": provider}
+            "cached_tokens": (u.get("prompt_tokens_details") or {}).get("cached_tokens"), "served_provider": provider,
+            "service_tier": tier}
 
 
 ADAPTERS = {"openai_chat": openai_chat}
@@ -479,7 +481,8 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
             out = adapter(m, prompt, temperature)
             parsed = parse(out["text"])
             note = None
-            log_attempt(m, rec, attempt, "ok", path, billing(out.get("usage"), out.get("served_provider")))
+            log_attempt(m, rec, attempt, "ok", path, billing(out.get("usage"), out.get("served_provider"),
+                                                              out.get("service_tier")))
             if out.get("finish_reason") == "length":
                 parsed, note = "invalid", "finish_reason=length (output truncated)"
             rec.update(status="ok", attempt=attempt, temperature_sent=temperature, temperature_note=temp_note,
@@ -493,7 +496,7 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
                        reasoning_chars=len(out.get("reasoning_text") or ""))
             if out.get("served_provider") is not None or m.get("expected_provider"):
                 rec.update(served_provider=out.get("served_provider"), provider_rate_check=out.get("provider_rate_check"),
-                           billed_cost=(out.get("usage") or {}).get("cost"))
+                           billed_cost=(out.get("usage") or {}).get("cost"), service_tier=out.get("service_tier"))
             break
         except ProviderMismatch as e:
             log_attempt(m, rec, attempt, "provider_mismatch", path, getattr(e, "billing", None), str(e))

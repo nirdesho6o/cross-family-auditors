@@ -370,6 +370,29 @@ def test_every_attempt_is_logged_with_its_cost_and_no_text(monkeypatch, tmp_path
     assert "VERDICT" not in open(R.attempts_path(p)).read() and not any("response" in x or "parsed" in x for x in a)
 
 
+def test_service_tier_is_sent_and_logged(monkeypatch, tmp_path):
+    """The tier the provider says it applied is logged for accepted and rejected calls; asking for it keeps settings_hash."""
+    p = str(tmp_path / "raw.jsonl")
+    m = _cfg(expected_provider=EXP, concurrency=1, request_extra={"service_tier": "default"})
+    assert R.settings_hash(m) == R.settings_hash(_cfg(expected_provider=EXP))
+    monkeypatch.setenv("FAKE_KEY_FOR_TEST", "k")
+    sent, tiers = [], iter(["default", "priority"])
+    responses = iter([FW, 1.5 * FW])
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def tiered(req, timeout):
+        sent.append(json.loads(req.data)["service_tier"])
+        return Resp(json.dumps({"model": "v1", "provider": "Fireworks", "service_tier": next(tiers), "choices": [
+            {"finish_reason": "stop", "message": {"content": "VERDICT: FAIL"}}],
+            "usage": {"prompt_tokens": 23, "completion_tokens": 16, "cost": next(responses)}}).encode())
+    monkeypatch.setattr(R.urllib.request, "urlopen", tiered)
+    R.run(["fake"], CASES[:2], {"fake": m}, None, p, nosleep, log=lambda *a: None)
+    assert sent == ["default", "default"] and lines(p)[0]["service_tier"] == "default"
+    assert [(x["outcome"], x["service_tier"]) for x in lines(R.attempts_path(p))] == \
+        [("ok", "default"), ("provider_mismatch", "priority")]
+
+
 def test_provider_rate_check_counts_cached_tokens():
     u = {"prompt_tokens": 1000, "completion_tokens": 100, "prompt_tokens_details": {"cached_tokens": 800},
          "cost": (200 * 0.3 + 800 * 0.06 + 100 * 1.2) / 1e6}

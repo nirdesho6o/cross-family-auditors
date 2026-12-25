@@ -29,6 +29,7 @@ def test_only_the_rerouted_models_change_settings_hash():
         for k in ("reasoning", "temperature", "max_tokens", "family", "name"):
             assert OLD[n][k] == NEW[n][k], (n, k)
         assert NEW[n]["expected_provider"]["name"] and NEW[n]["request_extra"]["provider"]["allow_fallbacks"] is False
+    assert NEW["deepseek-v4-flash"]["request_extra"]["service_tier"] == "default"
     assert NEW["gemma-4-31b-it"]["min_interval_s"] == 65 and OLD["gemma-4-31b-it"]["min_interval_s"] == 5
 
 
