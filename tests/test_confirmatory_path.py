@@ -66,7 +66,7 @@ def _run_main(monkeypatch, tmp_path, ds, argv, build=None):
     monkeypatch.setattr(D, "load_real", fake_load)
     seen = {}
     if build is None:
-        def build(r1, r2, th, capped=None, pilot=True, old_route=None):
+        def build(r1, r2, th, capped=None, pilot=True, old_route=None, ultra_fill=None):
             seen["pilot"] = pilot
             return "report\n"
     monkeypatch.setattr(RP, "build", build)

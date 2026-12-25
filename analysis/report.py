@@ -225,20 +225,25 @@ def p3_lines(p3, title, pilot):
 def p1_extended_lines(r, title):
     flag = " (§11 rule; changes §7, see the note at the top)" if changes_s7(r) else ""
     out = [f"**{title}** — decision: **{r['decision']}** ({r['decision_reason']}){flag}.", "",
-           f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(r['models_in_comparison'])} models answered "
+           f"{r['class'].upper()} class: {r['n_cases']} cases that all {len(set(r['models_in_comparison']) - {P.PAIRWISE_MODEL})} models "
+           f"other than {P.PAIRWISE_MODEL} answered (pairs with {P.PAIRWISE_MODEL}: the cases it answered too, n per pair below) "
            f"({r['n_dropped_unanswered']} dropped), {r['n_findings']} findings. Interpretable same-family pairs: "
            f"{len(r['same_interpretable'])} of {r['n_same']}; interpretable cross-family pairs: {r['n_cross_interpretable']} "
            f"of {r['n_cross']}. Difference = {f(r['difference'])}, findings-level 95% CI "
            f"{fci(r.get('ci_findings'), n=r['n_cases'], k=r['n_findings'])}; "
            f"case-level CI {fci(r.get('ci_cases'), n=r['n_cases'], k=r['n_findings'])}. Mean same = {f(r['mean_same'])}; mean cross = {f(r['mean_cross'])}; "
            f"median cross = {f(r['median_cross'])}.", "",
-           "| same-family pair | n | errors a/b | phi | kappa | saturation | above median cross |", "|---|---|---|---|---|---|---|"]
+           "| same-family pair | n | findings | errors a/b | phi | kappa | saturation | above median cross |",
+           "|---|---|---|---|---|---|---|---|"]
     for p in r["same_pairs"]:
         sat = {True: "ok", False: "NOT interpretable", None: "threshold not set"}[p["saturation_ok"]]
         above = (f"{p['phi'] > r['median_cross']}" if p["saturation_ok"] and math.isfinite(p["phi"])
                  and math.isfinite(r["median_cross"]) else "n/a")
-        out.append(f"| {p['pair'][0]} / {p['pair'][1]} | {p['n_cases']} | {p['errors_a']}/{p['errors_b']} | {f(p['phi'])} | "
-                   f"{f(p['kappa'])} | {sat} | {above} |")
+        out.append(f"| {p['pair'][0]} / {p['pair'][1]} | {p['n_cases']} | {p['n_findings']} | {p['errors_a']}/{p['errors_b']} | "
+                   f"{f(p['phi'])} | {f(p['kappa'])} | {sat} | {above} |")
+    nk = sorted({(p["n_cases"], p["n_findings"]) for p in r["cross_pairs"] if P.PAIRWISE_MODEL in p["pair"]})
+    if nk:
+        out += ["", f"Cross-family pairs with {P.PAIRWISE_MODEL}: " + "; ".join(f"{n} cases, {k} findings" for n, k in nk) + "."]
     bad = [f"{p['pair'][0]} / {p['pair'][1]}" for p in r["cross_pairs"] if p["saturation_ok"] is not True]
     out += ["", "Cross-family pairs not interpretable (left out of the cross mean and median): " + (", ".join(bad) or "none") + "."]
     und = r.get("cross_undefined_share") or {}
@@ -403,11 +408,12 @@ def confirmatory_gate(th, ds):
                               f"section 11 requires ci_method 'bca' (thresholds have {method!r})")
 
 
-def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None):
+def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None, ultra_fill=None):
     """pilot can only be forced on: data without both confirmatory benchmarks is always a pilot. A confirmatory
     build passes confirmatory_gate first. Self-disclosing cases (PREREG s11 2026-12-24) are dropped from both runs
     before anything but the completion counts is computed; only section 6 puts them back.
-    old_route: (run 1, replicate 2) with the rerouted models' BFCL verdicts from their old routes (section 7)."""
+    old_route: (run 1, replicate 2) with the rerouted models' BFCL verdicts from their old routes (section 7).
+    ultra_fill: run 1 with nemotron-3-ultra's missing DeepSWE cases filled from OpenRouter (section 8)."""
     full1, full2 = run1, rep2
     flagged = [c for c, k in zip(run1.case_ids, run1.disclosing()) if k]
     if flagged:
@@ -555,6 +561,8 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None):
         L += sensitivity_lines(full1, th, len(flagged), pilot, ext)
     if old_route:
         L += route_lines((full1, full2), old_route, flagged, th, pilot, ext)
+    if ultra_fill is not None:
+        L += ultra_fill_lines(ultra_fill, flagged, th, pilot)
     return "\n".join(L) + "\n"
 
 
@@ -672,6 +680,27 @@ def verdict_agreement(x, y):
     return n, po, (po - pe) / (1 - pe) if pe < 1 else math.nan
 
 
+def ultra_fill_lines(filled, flagged, th, pilot):
+    """PREREG s11 2026-12-25: P1-extended and nemotron-3-ultra's pairs with its missing cases filled from OpenRouter, run 1."""
+    d = filled.subset(~np.isin(filled.case_ids, flagged))
+    ans, m = d.subset(d.answerable), P.PAIRWISE_MODEL
+    n = len(filled.meta.get("ultra_filled") or [])
+    k = int(np.isin(ans.case_ids, filled.meta.get("ultra_filled") or []).sum())
+    tag = f"Sensitivity ({m} filled from OpenRouter)"
+    L = [f"## 8. Sensitivity: {m}'s missing cases filled (PREREG §11 2026-12-25)", "",
+         f"Run 1 only. {n} DeepSWE cases without an accepted response on the primary route take {m}'s verdict from OpenRouter "
+         f"(Fireworks standard tier; served precision unconfirmed on both routes); {k} of them are answerable and not "
+         "self-disclosing. Sections 2–4 decide.", ""]
+    same_x, cross_x = extended_pair_sets()
+    for inv, how in (("error", "invalid = error"), ("exclude", "invalid excluded")):
+        L += p1_extended_lines(P.p1_extended(ans, same_x, cross_x, th, invalid=inv, pilot=pilot),
+                               f"{tag} — P1-extended, FAIL class, answerable cases, {how}")
+    L += [f"**{tag} — every pair with {m}, FAIL class, answerable, invalid = error**", "",
+          "| pair | type | n | errors a/b | phi | kappa | findings CI | case CI | shuffled null mean [band] | saturation |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    return L + [pair_row(P.pair_result(ans, m, b, "fail", th), pair_kind(m, b)) for b in d.verdicts if b != m] + [""]
+
+
 def synthetic_inputs(seed=0):
     from analysis import synthetic as S
     planted = {SAME_PAIRS[0]: {"fail": 0.5}}
@@ -707,14 +736,15 @@ def main():
         r1 = D.load_real(bms, extended=True)
         r2 = D.load_real(bms, raw=os.path.join(ROOT, "results", "raw_rep2.jsonl"), replicate=2, extended=True)
         capfile = os.path.join(ROOT, "results", "raw_cap32k.jsonl")
-        old = None
+        old = fill = None
         if "deepswe" in bms:                         # PREREG s11 2026-12-24: old-route BFCL as sensitivity
             old = tuple(D.load_real(bms, raw=r, replicate=k, extended=True, bfcl_route="old") for k, r in
                         ((1, None), (2, os.path.join(ROOT, "results", "raw_rep2.jsonl"))))
+            fill = D.load_real(bms, extended=True, ultra_fill=True)      # PREREG s11 2026-12-25
         c32 = D.load_real(("bfcl",), raw=capfile, max_tokens=32768, models=["glm-5.2", "glm-5.3-flash", "qwen3.5-397b"])
         capped = {m: {c: v for c, v in zip(c32.case_ids, c32.verdicts[m]) if v is not None} for m in c32.verdicts}
         out = a.out or os.path.join(ROOT, "results", "analysis_report.md")
-        text = build(r1, r2, th, capped, pilot=stage(r1) == "pilot", old_route=old)      # PREREG s11 2026-12-19, confirmatory path
+        text = build(r1, r2, th, capped, pilot=stage(r1) == "pilot", old_route=old, ultra_fill=fill)      # PREREG s11 2026-12-19, confirmatory path
     open(out, "w").write(text)
     print(out)
 

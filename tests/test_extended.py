@@ -117,6 +117,37 @@ def test_p1_extended_supported_on_planted_data_and_not_otherwise():
     assert r0["decision"] in ("refuted", "inconclusive") and abs(r0["difference"]) < 0.1
 
 
+def test_ultra_missing_cases_leave_only_its_own_pairs():
+    """PREREG s11 2026-12-25: nemotron-3-ultra's missing cases are dropped from its pairs only; another model's from all."""
+    same, cross = RP.extended_pair_sets()
+    ds = _ds({})
+    ds.verdicts["nemotron-3-ultra"][:10] = None
+    ds.verdicts["gpt-5.4"][20] = None
+    r = P.p1_extended(ds, same, cross, {**TH, "n_boot": 0})
+    n = len(ds.case_ids)
+    for p in r["same_pairs"] + r["cross_pairs"]:
+        a, b = p["pair"]
+        keep = np.arange(n) != 20
+        if "nemotron-3-ultra" in p["pair"]:
+            keep[:10] = False
+        assert p["n_cases"] == keep.sum() and p["phi"] == pytest.approx(core.phi(ds.errors(a)[keep], ds.errors(b)[keep]))
+    assert r["n_cases"] == n - 1
+
+
+def test_report_section_8_uses_the_filled_data_and_leaves_the_rest_unchanged():
+    th = {**TH, "n_boot": 0}
+    full, r2, capped = RP.synthetic_inputs()
+    m, ids = "nemotron-3-ultra", full.case_ids[:6]
+    r1 = full.with_substitutions(m, {c: None for c in ids})
+    fill = full.with_substitutions(m, {ids[5]: None})
+    fill.meta["ultra_filled"] = ids[:5]
+    got, base = RP.build(r1, r2, th, capped, ultra_fill=fill), RP.build(r1, r2, th, capped)
+    RP.CI_NOTES.clear()
+    head, sec8 = got.split("## 8. Sensitivity")
+    assert head == base and "Run 1 only. 5 DeepSWE cases" in sec8
+    assert sec8.count("P1-extended, FAIL class") == 2 and sec8.count("| nemotron-3-ultra / ") >= 13
+
+
 # ---------------------------------------------------------------- the report
 
 def test_report_runs_p1_extended_and_seven_model_vote(monkeypatch):

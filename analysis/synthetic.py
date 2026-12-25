@@ -79,7 +79,7 @@ def make_difficulty(families, n_findings=60, cases_per_finding=2, case_sd=1.5, f
     n = n_findings * cases_per_finding
     findings = np.repeat([f"f{i:03d}" for i in range(n_findings)], cases_per_finding)
     u = rng.normal(0, case_sd, n)
-    v = {fam: rng.normal(0, family_sd, n) if family_sd else np.zeros(n) for fam in set(families.values())}
+    v = {fam: rng.normal(0, family_sd, n) if family_sd else np.zeros(n) for fam in sorted(set(families.values()))}   # sorted: set order varies between processes
     off = model_offsets or {}
     verdicts = {}
     for m, fam in families.items():

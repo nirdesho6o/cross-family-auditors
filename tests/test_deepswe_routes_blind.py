@@ -32,6 +32,12 @@ def test_only_the_rerouted_models_change_settings_hash():
     assert NEW["gemma-4-31b-it"]["min_interval_s"] == 65 and OLD["gemma-4-31b-it"]["min_interval_s"] == 5
 
 
+def test_fill_hash_is_the_superseded_openrouter_route():
+    routes = json.load(open(R.ROUTES))
+    assert D.ULTRA_FILL_HASH == R.settings_hash({**R.load_config()[D.ULTRA], **routes["superseded"][D.ULTRA]})
+    assert D.ULTRA_FILL_HASH != R.settings_hash(R.load_config(routes=R.ROUTES)[D.ULTRA])
+
+
 def test_destinations():
     rr, ds = os.path.join(R.REROUTED_DIR, "raw.jsonl"), os.path.join(R.DEEPSWE_DIR, "raw.jsonl")
     R.check_destination(ds, True, ["glm-5.2"], {"deepswe"})
@@ -182,6 +188,19 @@ def test_loader_takes_each_verdict_from_the_right_route(monkeypatch, tmp_path):
             assert ds.verdicts[m][j] == "invalid"
     bf = D.load_real(("bfcl",), extended=True)                      # BFCL alone: the frozen pilot data, unchanged
     assert bf.meta["bfcl_route"] == "old" and all(bf.verdicts[m][bf.case_ids.index(b["case_id"])] == "fail" for m in ALL)
+    # s11 2026-12-25: nemotron-3-ultra's OpenRouter verdict is used only by the fill, and only where the primary one is missing
+    d, u = tmp_path / "deepswe", D.ULTRA
+    openr = {**_rec(u, s, NEW, "pass"), "settings_hash": D.ULTRA_FILL_HASH}
+    for primary, want in ((True, "invalid"), (False, "pass")):
+        recs = [r for r in files["deepswe"] if primary or r["model"] != u] + [openr]
+        (d / "raw.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+        (d / "raw_manifest.json").write_text(json.dumps({"sha256": D.raw_hashes(str(d))}))
+        plain = D.load_real(("bfcl", "deepswe"), extended=True)
+        fill = D.load_real(("bfcl", "deepswe"), extended=True, ultra_fill=True)
+        assert plain.verdicts[u][j] == ("invalid" if primary else None) and plain.meta["ultra_filled"] == []
+        assert fill.verdicts[u][j] == want and fill.meta["ultra_filled"] == ([] if primary else [s["case_id"]])
+    with pytest.raises(AssertionError):
+        D.load_real(("bfcl", "deepswe"), extended=True, ultra_fill=True, replicate=2)
     with pytest.raises(AssertionError):
         D.load_real(("bfcl", "deepswe"))                            # never a mix without the added models
 

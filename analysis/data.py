@@ -256,16 +256,24 @@ def check_v3_manifest(which):
     return check_raw_manifest(d, os.path.join(d, "raw_manifest.json"), lambda: manifest_at_tag_v3(which), FROZEN3_TAG)
 
 
-def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None, extended=False, bfcl_route=None):
+# PREREG s11 2026-12-25: settings hash of nemotron-3-ultra's OpenRouter route ("superseded" in the route file). Its replicate-1
+# responses fill the model's missing DeepSWE cases in one sensitivity analysis, and are read nowhere else.
+ULTRA, ULTRA_FILL_HASH = "nemotron-3-ultra", "3df5d714395c"
+
+
+def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, models=None, extended=False, bfcl_route=None,
+              ultra_fill=False):
     """Real dataset. Refused unless the approval file exists (see module docstring). The original models are read
     from results/<raw> (data-frozen-v1). With extended=True the six added models (PREREG s11 2026-12-15) are read
     from results/extended/<same file name> (data-frozen-v2) and merged in; each file is read only for its own
     models.
     PREREG s11 2026-12-24: with DeepSWE, every model's DeepSWE verdicts come from results/deepswe/ (after the label-freeze
     check), and the two rerouted models' BFCL verdicts from results/rerouted/ (bfcl_route='new', the default with
-    DeepSWE) or, for the sensitivity analysis, from the frozen files (bfcl_route='old', the default for BFCL alone)."""
+    DeepSWE) or, for the sensitivity analysis, from the frozen files (bfcl_route='old', the default for BFCL alone).
+    ultra_fill (PREREG s11 2026-12-25, sensitivity): nemotron-3-ultra's missing DeepSWE cases take its OpenRouter verdicts."""
     deepswe = "deepswe" in benchmarks
     bfcl_route = bfcl_route or ("new" if deepswe else "old")
+    assert not ultra_fill or (deepswe and replicate == 1), "the OpenRouter fill is for DeepSWE replicate 1 only"
     assert bfcl_route in ("new", "old")
     assert not (deepswe or bfcl_route == "new") or (extended and not max_tokens and models is None), \
         "new-route data is loaded for all 14 models at the run settings"
@@ -310,18 +318,24 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
         v.update(ext_v)
     rcfg = load_config(routes=ROUTES)
 
-    def new_route(which, names):
+    def new_route(which, names, hashes=None):
         d = DEEPSWE_RESULTS if which == "deepswe" else REROUTED_RESULTS
         recs = read_raw_verified(os.path.join(d, os.path.basename(raw)), check_v3_manifest(which), d)
-        return verdicts_from_records(recs, names, ids, phash, {m: settings_hash(rcfg[m]) for m in names}, replicate)
+        return verdicts_from_records(recs, names, ids, phash, hashes or {m: settings_hash(rcfg[m]) for m in names}, replicate)
+    filled = []
     if bfcl_route == "new":
         v.update(new_route("rerouted", REROUTED_MODELS))
     if deepswe:
         is_dsw = np.array([c["benchmark"] == "deepswe" for c in cases])
         for m, x in new_route("deepswe", list(v)).items():
             v[m] = np.where(is_dsw, x, v[m])
+    if ultra_fill:
+        x = new_route("deepswe", [ULTRA], {ULTRA: ULTRA_FILL_HASH})[ULTRA]
+        use = is_dsw & np.array([a is None and b is not None for a, b in zip(v[ULTRA], x)])
+        v[ULTRA] = np.where(use, x, v[ULTRA])
+        filled = [c for c, k in zip(ids, use) if k]
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
-                   v, {"source": "real", "raw": raw, "replicate": replicate, "bfcl_route": bfcl_route},
+                   v, {"source": "real", "raw": raw, "replicate": replicate, "bfcl_route": bfcl_route, "ultra_filled": filled},
                    np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object),
                    np.array(check_flags(cases), bool))

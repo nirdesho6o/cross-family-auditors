@@ -40,13 +40,19 @@ INTERPRETATIONS = {  # rules fixed in PREREG.md section 11 (2026-11-26) unless m
     "p3_recall": "FAIL-class recall = 1 - FAIL-class error rate (invalid = error in the primary analysis)",
     "common_cases": "each comparison (a P1 result, P3, P2) uses only the cases every model in it answered (DESIGN "
                     "section 9); an invalid answer counts as answered. Within that set, the exclude-invalid analysis "
-                    "drops invalid answers pair by pair. n is reported per comparison",
+                    "drops invalid answers pair by pair. n is reported per comparison. In P1-extended the set is taken "
+                    "over the 13 models other than nemotron-3-ultra; each pair with nemotron-3-ultra then uses the cases "
+                    "it answered (PREREG section 11, 2026-12-25)",
     "cross_undefined_in_resample": "in a bootstrap resample, a cross-family pair whose phi is undefined is left out "
                                    "of that resample's cross mean; for each result the share of resamples in which "
                                    "each cross pair was undefined is reported (findings-level bootstrap)",
     "undefined_phi": "phi is undefined when a model's errors are constant on the cases; such resamples are "
                      "dropped from the CI and their share is reported",
 }
+
+
+# PREREG s11 2026-12-25: 10 DeepSWE cases are missing for this model; pairs with it use the cases both models answered
+PAIRWISE_MODEL = "nemotron-3-ultra"
 
 
 def _cls(ds, cls):
@@ -163,10 +169,12 @@ def p1_extended(ds, same_pairs, cross_pairs, th, invalid="error", cls="fail", pi
     """P1-extended (PREREG s11 2026-12-15, pre-registered secondary): mean phi over the interpretable same-family
     pairs minus mean phi over the interpretable cross-family pairs. 'Interpretable' = passes the saturation rule
     (>= saturation_min_errors errors per model), decided on the full data and held fixed in the bootstrap (as P1).
-    Common cases: those every model in any listed pair answered. Same CI machinery and thresholds as P1."""
+    Common cases: those every model in any listed pair answered, except that PAIRWISE_MODEL's missing cases are dropped
+    from its own pairs only (s11 2026-12-25; its errors are nan there and phi drops them, in every resample too).
+    Same CI machinery and thresholds as P1."""
     involved = sorted({x for p in list(same_pairs) + list(cross_pairs) for x in p})
     n_before = int((ds.labels == cls).sum())
-    ds = ds.subset(ds.answered(involved))
+    ds = ds.subset(ds.answered([m for m in involved if m != PAIRWISE_MODEL]))
     d = _cls(ds, cls)
     E = {m: d.errors(m, invalid) for m in involved}
     th0 = {**th, "n_boot": 0}                     # pair-level CIs are in the exploratory every-pair table
