@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run paid (model, benchmark, replicate) steps in the given order through auditors.run --routes. Stops at the first stop
-for lack of credit (OpenRouter floor, or HTTP 402 from any provider) and starts no later step. Finished cases are never
+for lack of credit (OpenRouter floor, or HTTP 402 from any provider) or for rate mismatches (3 cases), and starts no later step. Finished cases are never
 called again, so the same command resumes. DeepSWE progress comes from the key files only (blind).
 
 Usage: scripts/paid_queue.py [--status] nemotron-3-ultra:deepswe:1 nemotron-3-ultra:deepswe:2
@@ -47,7 +47,7 @@ def main(argv):
             r = subprocess.run([sys.executable, "-u", "-m", "auditors.run", "--models", model, "--benchmark", bench, "--routes",
                                 "--replicate", str(rep)], cwd=ROOT)
             if r.returncode == R.EXIT_STOPPED:
-                log("stopped by quota or credit: later steps are not started")
+                log("stopped by quota, credit or rate mismatches: later steps are not started")
                 return status(steps, cfg)
             r.check_returncode()
     log("queue finished")

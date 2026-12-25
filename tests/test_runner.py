@@ -306,13 +306,39 @@ def test_wrong_provider_is_retried_not_recorded_ok(monkeypatch, tmp_path):
     assert r["provider_rate_check"] is True and r["billed_cost"] == FW
 
 
-def test_right_provider_name_at_another_providers_rate_is_retried(monkeypatch, tmp_path):
+def test_right_provider_name_at_another_providers_rate_is_skipped_not_retried(monkeypatch, tmp_path):
     """The router's provider field said Fireworks on calls billed at baseten's rate (2026-12-15)."""
     p = str(tmp_path / "raw.jsonl")
     m = _cfg(expected_provider=EXP, max_attempts=2)
-    _router(monkeypatch, [("Fireworks", BT), ("Fireworks", BT)])
+    calls = _router(monkeypatch, [("Fireworks", BT), ("Fireworks", FW)])
     R.run(["fake"], CASES[:1], {"fake": m}, None, p, nosleep, log=lambda *a: None)
-    assert [r["status"] for r in lines(p)] == ["error"] and "WRONG_PROVIDER_RATE" in lines(p)[0]["error"]
+    R.run(["fake"], CASES[:1], {"fake": m}, None, p, nosleep, log=lambda *a: None)       # a later pass does not call it either
+    assert len(calls) == 1
+    assert [r["status"] for r in lines(p)] == ["rate_mismatch"] and "WRONG_PROVIDER_RATE" in lines(p)[0]["error"]
+    a = lines(R.attempts_path(p))
+    assert [(x["outcome"], x["billed_cost"], x["served_provider"]) for x in a] == [("rate_mismatch", BT, "Fireworks")]
+
+
+def test_model_stops_after_three_mismatched_cases_across_replicates(monkeypatch, tmp_path):
+    p1, p2 = str(tmp_path / "raw.jsonl"), str(tmp_path / "raw_rep2.jsonl")
+    m = _cfg(expected_provider=EXP, concurrency=1)
+    calls = _router(monkeypatch, [("Fireworks", BT), ("Fireworks", FW), ("Fireworks", BT)])
+    assert R.run(["fake"], CASES[:3], {"fake": m}, None, p1, nosleep, log=lambda *a: None) == []
+    calls2 = _router(monkeypatch, [("Fireworks", BT)] * 3)
+    assert R.run(["fake"], CASES[:3], {"fake": m}, None, p2, nosleep, log=lambda *a: None, replicate=2) == ["fake"]
+    assert (len(calls), len(calls2)) == (3, 1)
+    calls3 = _router(monkeypatch, [("Fireworks", FW)] * 3)
+    assert R.run(["fake"], CASES[:3], {"fake": m}, None, p2, nosleep, log=lambda *a: None, replicate=2) == ["fake"] and not calls3
+
+
+def test_every_attempt_is_logged_with_its_cost_and_no_text(monkeypatch, tmp_path):
+    p = str(tmp_path / "raw.jsonl")
+    _router(monkeypatch, [("Baseten", BT), ("Fireworks", FW)])
+    R.run(["fake"], CASES[:1], {"fake": _cfg(expected_provider=EXP)}, None, p, nosleep, log=lambda *a: None)
+    a = lines(R.attempts_path(p))
+    assert [(x["attempt"], x["outcome"], x["billed_cost"], x["prompt_tokens"], x["completion_tokens"]) for x in a] == \
+        [(1, "retryable", BT, 23, 16), (2, "ok", FW, 23, 16)]
+    assert "VERDICT" not in open(R.attempts_path(p)).read() and not any("response" in x or "parsed" in x for x in a)
 
 
 def test_provider_rate_check_counts_cached_tokens():

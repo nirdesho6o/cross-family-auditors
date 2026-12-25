@@ -64,7 +64,7 @@ def test_blind_run_keeps_responses_out_of_keys_and_log(blind):
     raw = [json.loads(l) for l in open(blind)]
     keys = open(R.keys_path(blind)).read()
     assert len(raw) == 3 and all(r["parsed"] == "fail" and "SECRET" in r["response"] for r in raw)
-    for text in (keys, "\n".join(out)):
+    for text in (keys, open(R.attempts_path(blind)).read(), "\n".join(out)):
         assert not any(w in text for w in ("SECRET", "VERDICT", "parsed", "usage", "response")), text
     assert all(set(json.loads(l)) <= set(R.KEY_FIELDS) for l in keys.splitlines())
 

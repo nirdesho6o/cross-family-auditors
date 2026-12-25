@@ -22,6 +22,7 @@ import argparse
 import concurrent.futures as cf
 import datetime as dt
 import fcntl
+import glob
 import hashlib
 import json
 import os
@@ -54,6 +55,11 @@ class Retryable(Exception):
 
 class Fatal(Exception):
     pass
+
+
+class RateMismatch(Exception):
+    """The billed cost is not the pinned provider's listed rate. The call is charged, so it is never retried
+    (PREREG s11 2026-12-25)."""
 
 
 class QuotaExhausted(Exception):
@@ -106,7 +112,7 @@ def refuse_unfrozen(path):
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 CREDIT_FLOOR_USD = 0.10
-EXIT_STOPPED = 3                                 # exit code of a run stopped by a quota or by credit
+EXIT_STOPPED = 3                                 # exit code of a run stopped by a quota, by credit or by rate mismatches
 
 
 def openrouter_credit():
@@ -219,7 +225,7 @@ def provider_rate_check(exp, usage):
 def check_provider(m, o):
     """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is a retryable error,
     never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
-    listed rates: on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates."""
+    listed rates (a wrong rate raises RateMismatch, not retried since 2026-12-25): on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates."""
     exp = m.get("expected_provider")
     if not exp:
         return None, None
@@ -228,7 +234,7 @@ def check_provider(m, o):
         raise Retryable(f"WRONG_PROVIDER: served by {served!r}, pinned {exp['name']!r}")
     rate = provider_rate_check(exp, o.get("usage"))
     if rate is False:
-        raise Retryable(f"WRONG_PROVIDER_RATE: billed {o['usage'].get('cost')} is not {exp['name']}'s listed rate "
+        raise RateMismatch(f"WRONG_PROVIDER_RATE: billed {o['usage'].get('cost')} is not {exp['name']}'s listed rate "
                         f"for usage {json.dumps({k: o['usage'].get(k) for k in ('prompt_tokens', 'completion_tokens')})}")
     return served, rate
 
@@ -272,7 +278,11 @@ def openai_chat(m, prompt, temperature):
         raise Fatal(f"HTTP {e.code}: {msg}")
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         raise Retryable(repr(e))
-    served, rate = check_provider(m, o)
+    try:
+        served, rate = check_provider(m, o)
+    except (Retryable, RateMismatch) as e:
+        e.billing = billing(o.get("usage"), o.get("provider"))
+        raise
     ch = (o.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
     reasoning = msg.get("reasoning_content") or msg.get("reasoning") or ""
@@ -283,6 +293,13 @@ def openai_chat(m, prompt, temperature):
             "reasoning_text": reasoning or thought or "",
             "reasoning_source": "field" if reasoning else ("inline_thought_tag" if thought else None),
             "served_provider": served if served is not None else o.get("provider"), "provider_rate_check": rate}
+
+
+def billing(usage, provider):
+    """Billing metadata of one response: no text."""
+    u = usage or {}
+    return {"billed_cost": u.get("cost"), "prompt_tokens": u.get("prompt_tokens"), "completion_tokens": u.get("completion_tokens"),
+            "cached_tokens": (u.get("prompt_tokens_details") or {}).get("cached_tokens"), "served_provider": provider}
 
 
 ADAPTERS = {"openai_chat": openai_chat}
@@ -367,6 +384,41 @@ def done_keys(path):
             for r in load_keys(path) if r["status"] in ("ok", "over_context")}
 
 
+# ---------------------------------------------------------------- attempt log and rate-mismatch stop (s11 2026-12-25)
+
+RATE_MISMATCH_STOP = 3                           # skipped cases of one model, both replicates together
+
+
+def attempts_path(path):
+    return os.path.join(os.path.dirname(path), "attempts_" + os.path.basename(path))
+
+
+def log_attempt(m, rec, attempt, outcome, path, bill=None, error=None):
+    """One line per attempt, written when it ends: outcome, billing metadata and error text; no response, no verdict."""
+    row = {**{k: rec[k] for k in ("model", "case_id", "prompt_hash", "settings_hash", "replicate")}, "attempt": attempt,
+           "ts": dt.datetime.now(dt.timezone.utc).isoformat(), "outcome": outcome, **(bill or billing(None, None))}
+    if error:
+        row["error"] = error[:2000]
+    os.makedirs(os.path.dirname(attempts_path(path)) or ".", exist_ok=True)
+    with _lock, open(attempts_path(path), "a") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")          # one short append per line, also across processes
+
+
+def rate_mismatched(path, name, sh):
+    """(case_id, replicate) of a model's cases skipped for a rate mismatch, in every replicate file of the folder.
+    Read from the key file where the folder is blind. Records from before the rule (status error) count too."""
+    out, done, d = set(), set(), os.path.dirname(path)
+    for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl"))):
+        for r in (load_keys(p) if is_blind(p) else map(json.loads, open(p))):
+            if r["model"] == name and r.get("settings_hash") == sh:
+                k = (r["case_id"], r.get("replicate", 1))
+                if r["status"] == "ok":
+                    done.add(k)
+                elif r["status"] == "rate_mismatch" or (r.get("error") or "").startswith("WRONG_PROVIDER_RATE"):
+                    out.add(k)
+    return out - done
+
+
 # ---------------------------------------------------------------- one call
 
 _pace = {}
@@ -385,7 +437,8 @@ def _wait_turn(m, sleep):
         last[0] = time.monotonic()
 
 
-def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, replicate=1):
+def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, replicate=1, mismatched=None):
+    """mismatched: set of (case_id, replicate) already skipped for a rate mismatch; stop is set at RATE_MISMATCH_STOP."""
     if stop is not None and stop.is_set():
         return {"case_id": case["case_id"], "status": "skipped_quota", "parsed": None}
     prompt = render(case)
@@ -408,6 +461,7 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
             out = adapter(m, prompt, temperature)
             parsed = parse(out["text"])
             note = None
+            log_attempt(m, rec, attempt, "ok", path, billing(out.get("usage"), out.get("served_provider")))
             if out.get("finish_reason") == "length":
                 parsed, note = "invalid", "finish_reason=length (output truncated)"
             rec.update(status="ok", attempt=attempt, temperature_sent=temperature, temperature_note=temp_note,
@@ -423,15 +477,26 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
                 rec.update(served_provider=out.get("served_provider"), provider_rate_check=out.get("provider_rate_check"),
                            billed_cost=(out.get("usage") or {}).get("cost"))
             break
+        except RateMismatch as e:
+            log_attempt(m, rec, attempt, "rate_mismatch", path, getattr(e, "billing", None), str(e))
+            rec.update(status="rate_mismatch", attempt=attempt, error=str(e)[:2000], parsed=None, retryable=False)
+            if mismatched is not None:
+                mismatched.add((case["case_id"], replicate))
+                if len(mismatched) >= RATE_MISMATCH_STOP and stop is not None:
+                    stop.set()
+            break
         except QuotaExhausted as e:
+            log_attempt(m, rec, attempt, "quota_exhausted", path, error=str(e))
             rec.update(status="quota_exhausted", attempt=attempt, error=str(e)[:2000], parsed=None, retryable=True)
             if stop is not None:
                 stop.set()
             break
         except OverContext as e:
+            log_attempt(m, rec, attempt, "over_context", path, error=str(e))
             rec.update(status="over_context", attempt=attempt, error=str(e)[:2000], parsed=None)
             break
         except Fatal as e:
+            log_attempt(m, rec, attempt, "fatal", path, error=str(e))
             if str(e).startswith("TEMPERATURE_UNSUPPORTED") and temperature is not None:
                 temperature, temp_note = None, "provider rejected temperature; sent without it (provider default)"
                 continue
@@ -439,6 +504,7 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
             rec.update(status="error", attempt=attempt, error=last_err[:2000], parsed=None, retryable=False)
             break
         except Retryable as e:
+            log_attempt(m, rec, attempt, "retryable", path, getattr(e, "billing", None), str(e))
             last_err = str(e)
             if attempt == m["max_attempts"]:
                 rec.update(status="error", attempt=attempt, error=last_err[:2000], parsed=None, retryable=True)
@@ -450,21 +516,32 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
 
 
 def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print, replicate=1):
-    """Returns the models stopped by a quota or by credit."""
+    """Returns the models stopped by a quota, by credit or by rate mismatches. Cases skipped for a rate mismatch are not
+    called again."""
     done, blind, stopped = done_keys(path), is_blind(path), []
     for name in models:
         m = cfg[name]
         sh = settings_hash(m)
+        bad = rate_mismatched(path, name, sh) if m.get("expected_provider") else set()
         todo = [c for c in cases if (name, c["case_id"], prompt_hash(render(c)), sh, replicate) not in done]
-        log(f"{name}: {len(cases) - len(todo)} cached, {len(todo)} to call")
+        n_done = len(cases) - len(todo)
+        todo = [c for c in todo if (c["case_id"], replicate) not in bad]
+        log(f"{name}: {n_done} cached, {len(todo)} to call" + (f", {len(bad)} skipped for a rate mismatch" if bad else ""))
+        if len(bad) >= RATE_MISMATCH_STOP:
+            log(f"{name}: RATE MISMATCH on {len(bad)} cases (limit {RATE_MISMATCH_STOP}) - no call made")
+            stopped.append(name)
+            continue
         stop = threading.Event()
         with cf.ThreadPoolExecutor(m["concurrency"]) as ex:
-            recs = list(ex.map(lambda c: call_one(m, c, adapter, path, sleep, stop, replicate), todo))
+            recs = list(ex.map(lambda c: call_one(m, c, adapter, path, sleep, stop, replicate, bad), todo))
         for rec in recs:
             if rec["status"] != "skipped_quota":
                 log(f"  {rec['case_id']} {rec['status']}" + ("" if blind else f" parsed={rec.get('parsed')}")
-                    + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted") else ""))
-        if stop.is_set():
+                    + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted", "rate_mismatch") else ""))
+        if len(bad) >= RATE_MISMATCH_STOP:
+            log(f"{name}: RATE MISMATCH on {len(bad)} cases (limit {RATE_MISMATCH_STOP}) - stopped; do not re-run")
+            stopped.append(name)
+        elif stop.is_set():
             left = sum(r["status"] in ("skipped_quota", "quota_exhausted") for r in recs)
             log(f"{name}: DAILY QUOTA EXHAUSTED or credit at its floor - stopped cleanly, {left} cases left; re-run the same command "
                 f"after the reset or top-up to resume from the cache")
