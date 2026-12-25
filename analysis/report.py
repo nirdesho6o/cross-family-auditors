@@ -32,6 +32,7 @@ ROOT = D.ROOT
 MAJORITY = ["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash", "muse-spark-1.3"]
 SAME_PAIRS = [("glm-5.2", "glm-5.3-flash"), ("qwen3.5-397b", "qwen3.8-27b")]
 EXPLORATORY_PAIR = ("gemini-3.5-flash", "gemma-4-31b-it")
+RETEST_NOT_ESTIMABLE = {"gemma-4-31b-it"}     # PREREG s11 2026-12-26: replicate 2 repeats replicate 1
 ALWAYS_ON = ["gemini-3.5-flash", "gemma-4-31b-it", "muse-spark-1.3"]   # cannot toggle reasoning (config)
 # PREREG s11 2026-12-15: pre-registered secondaries over the 14 models
 MAJORITY7 = MAJORITY + ["gpt-5.4", "mistral-large-4-0"]
@@ -516,21 +517,35 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None, ultra_fi
 
     rans = rep2.subset(rep2.answerable)
     L += ["**Exploratory — test–retest (run 1 vs replicate 2, same model), FAIL class, answerable, invalid = error**", "",
-          "| model | n | errors run1/run2 | retest phi | findings CI |", "|---|---|---|---|---|"]
+          "Identical pairs: byte-identical non-empty responses / pairs answered in both runs, over every scorable case, no labels used "
+          "(PREREG §11 2026-12-26). Where many pairs are identical, the retest phi overstates how repeatable the judgement is.", "",
+          "| model | n | errors run1/run2 | retest phi | findings CI | identical pairs BFCL | identical pairs DeepSWE |",
+          "|---|---|---|---|---|---|---|"]
     retest = {}
+    same = lambda m: " | ".join("–" if not x or not x[1] else f"{x[0]}/{x[1]}" for x in
+                                (D.identical_pairs(full1, full2, m, b) for b in ("bfcl", "deepswe")))
     f1, f2 = ans.subset(ans.labels == "fail"), rans.subset(rans.labels == "fail")
     assert f1.case_ids == f2.case_ids
     for m in models:
         e1, e2 = f1.errors(m), f2.errors(m)
         both = ~(np.isnan(e1) | np.isnan(e2))
+        if m in RETEST_NOT_ESTIMABLE:
+            retest[m] = math.nan
+            L.append(f"| {m} | {int(both.sum())} | not estimable | not estimable | not estimable | {same(m)} |")
+            continue
         retest[m] = core.phi(e1, e2)
         c = core.boot_ci(lambda idx: core.phi(e1[idx], e2[idx]), len(e1), f1.findings, th["n_boot"], th["seed"],
                          "findings", th.get("ci_method", "percentile")) if th["n_boot"] else None
         L.append(f"| {m} | {int(both.sum())} | {int(np.nansum(e1[both]))}/{int(np.nansum(e2[both]))} | {f(retest[m])} | "
-                 f"{fci(c, 'phi', int(both.sum()), int(len(np.unique(f1.findings[both]))))} |")
+                 f"{fci(c, 'phi', int(both.sum()), int(len(np.unique(f1.findings[both]))))} | {same(m)} |")
+    L += [""] + [f"{m}: retest not estimable. Replicate 2 repeats replicate 1, so it carries no new information; this is not "
+                 "perfect agreement (PREREG §11 2026-12-26)." for m in models if m in RETEST_NOT_ESTIMABLE]
     L += ["", "Same-family phi relative to the retest ceiling sqrt(r_a·r_b) (exploratory):", ""]
     for a, b in [p for p in extended_pair_sets()[0] + [EXPLORATORY_PAIR] if p[0] in models and p[1] in models]:
         ph = core.phi(f1.errors(a), f1.errors(b))
+        if {a, b} & RETEST_NOT_ESTIMABLE:
+            L.append(f"- {a} / {b}: phi {f(ph)}, ceiling not estimable, ratio not estimable")
+            continue
         ceil = math.sqrt(retest[a] * retest[b]) if retest[a] > 0 and retest[b] > 0 else math.nan
         L.append(f"- {a} / {b}: phi {f(ph)}, ceiling {f(ceil)}, ratio {f(ph / ceil if math.isfinite(ceil) and ceil else math.nan)}")
     L += [""]

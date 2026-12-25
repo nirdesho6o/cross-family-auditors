@@ -4,6 +4,7 @@ The same Dataset is built from real files (load_real) or from synthetic inputs
 (analysis/synthetic.py). Real data is refused unless analysis/APPROVED_REAL_RUN exists: the user
 creates that file when the analysis code has been reviewed and accuracy may be computed.
 """
+import hashlib
 import json
 import os
 from dataclasses import dataclass, field
@@ -109,12 +110,14 @@ class Dataset:
                        self.self_disclosing)
 
 
-def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1):
+def verdicts_from_records(records, models, case_ids, expected_prompt_hash, settings_hashes, replicate=1,
+                         digests=None):
     """Final verdict per (model, case) from runner records, keeping only records that match the
     case's current prompt hash, the model's settings hash and the replicate index. An 'ok' record
     gives its parsed verdict; over_context and missing give None. Error-only cases give None.
     Two 'ok' records for the same (model, case) at the same hashes and replicate are refused (the
-    runner never writes them; resolving them silently would pick a verdict arbitrarily)."""
+    runner never writes them; resolving them silently would pick a verdict arbitrarily).
+    digests: dict filled with {(model, case): sha256 of the response text, None if empty} (PREREG s11 2026-12-26)."""
     out = {m: np.array([None] * len(case_ids), dtype=object) for m in models}
     pos = {c: i for i, c in enumerate(case_ids)}
     seen = set()
@@ -131,7 +134,22 @@ def verdicts_from_records(records, models, case_ids, expected_prompt_hash, setti
             raise ValueError(f"duplicate ok records for {m} / {c} (replicate {replicate})")
         seen.add((m, c))
         out[m][pos[c]] = r["parsed"]
+        if digests is not None:
+            t = r.get("response") or ""
+            digests[m, c] = hashlib.sha256(t.encode()).hexdigest() if t.strip() else None
     return out
+
+
+def identical_pairs(d1, d2, model, benchmark):
+    """(identical non-empty pairs, pairs answered in both replicates) over the model's scorable cases of one benchmark
+    (PREREG s11 2026-12-26). None if either dataset records no response digests (synthetic data without them)."""
+    g1, g2 = d1.meta.get("digests"), d2.meta.get("digests")
+    if g1 is None or g2 is None:
+        return None
+    assert d1.case_ids == d2.case_ids
+    ids = [c for c, b, x, y in zip(d1.case_ids, d1.benchmark, d1.verdicts[model], d2.verdicts[model])
+           if b == benchmark and x is not None and y is not None]
+    return sum(g1[model, c] is not None and g1[model, c] == g2[model, c] for c in ids), len(ids)
 
 
 def raw_hashes(results_dir=None):
@@ -308,12 +326,13 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     ids = [c["case_id"] for c in cases]
     raw = raw or os.path.join(RESULTS, "raw.jsonl")
     recs = read_raw_verified(raw, want)
+    digests = {}                  # a rerouted model's old-route entries are overwritten below; verdict None = no response
     phash = {c["case_id"]: prompt_hash(render(c)) for c in cases}
     if extended:
         ext_recs = read_raw_verified(os.path.join(EXT_RESULTS, os.path.basename(raw)), want_ext, EXT_RESULTS)
         ext_v = verdicts_from_records(ext_recs, EXTENDED_MODELS, ids, phash,
-                                      {m: settings_hash(cfg[m]) for m in EXTENDED_MODELS}, replicate)
-    v = verdicts_from_records(recs, models, ids, phash, {m: settings_hash(cfg[m]) for m in models}, replicate)
+                                      {m: settings_hash(cfg[m]) for m in EXTENDED_MODELS}, replicate, digests)
+    v = verdicts_from_records(recs, models, ids, phash, {m: settings_hash(cfg[m]) for m in models}, replicate, digests)
     if extended:
         v.update(ext_v)
     rcfg = load_config(routes=ROUTES)
@@ -321,7 +340,8 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
     def new_route(which, names, hashes=None):
         d = DEEPSWE_RESULTS if which == "deepswe" else REROUTED_RESULTS
         recs = read_raw_verified(os.path.join(d, os.path.basename(raw)), check_v3_manifest(which), d)
-        return verdicts_from_records(recs, names, ids, phash, hashes or {m: settings_hash(rcfg[m]) for m in names}, replicate)
+        return verdicts_from_records(recs, names, ids, phash, hashes or {m: settings_hash(rcfg[m]) for m in names}, replicate,
+                                     digests)
     filled = []
     if bfcl_route == "new":
         v.update(new_route("rerouted", REROUTED_MODELS))
@@ -336,6 +356,7 @@ def load_real(benchmarks=("bfcl",), raw=None, replicate=1, max_tokens=None, mode
         filled = [c for c, k in zip(ids, use) if k]
     return Dataset(ids, np.array([c["label"] for c in cases]), np.array([c["finding_slug"] for c in cases]),
                    np.array([ans.get(c["case_id"]) == "yes" for c in cases]), np.array([c["benchmark"] for c in cases]),
-                   v, {"source": "real", "raw": raw, "replicate": replicate, "bfcl_route": bfcl_route, "ultra_filled": filled},
+                   v, {"source": "real", "raw": raw, "replicate": replicate, "bfcl_route": bfcl_route, "ultra_filled": filled,
+                       "digests": digests},
                    np.array([c["stratum"] for c in cases]), np.array([ans.get(c["case_id"]) for c in cases], object),
                    np.array(check_flags(cases), bool))

@@ -27,6 +27,9 @@ pre-registration.
   `analysis/APPROVED_REAL_RUN` exists, which only the author creates, and unless every
   `results/raw*.jsonl` matches the SHA-256 manifest in `results/raw_manifest.json`. No accuracy or
   correlation results on real data are published in this repository yet.
+- **Temporary cron job.** An hourly crontab line restarts the gemini-3.5-flash DeepSWE run
+  (`scripts/deepswe_daily.py`) after a reboot. **Remove it** (`crontab -e`) once
+  `python3 scripts/deepswe_daily.py --status` shows 71/71 for both gemini-3.5-flash replicates.
 - An independent review of the analysis code is in [review/analysis_review_1.md](review/analysis_review_1.md).
 
 ## Layout
