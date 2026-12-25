@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from auditors.prompt import render  # noqa: E402
-from auditors.run import (ADAPTERS, ROUTES, Fatal, OverContext, QuotaExhausted, RateMismatch, Retryable, inferred_reasoning_tokens, check_runnable, load_config, load_dotenv,
+from auditors.run import (ADAPTERS, ROUTES, Fatal, OverContext, QuotaExhausted, ProviderMismatch, Retryable, inferred_reasoning_tokens, check_runnable, load_config, load_dotenv,
                           reasoning_tokens, select_cases)  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,7 +75,7 @@ def main():
             # Weak evidence only (a trivial prompt may need little reasoning); the dry run is the real check.
             if row["reasoning_mode"] == "on_via_params" and not row["ping_reasoning_tokens"] and not row["ping_reasoning_chars"]:
                 row["reasoning_check"] = "NO_REASONING_SEEN: switch may be ignored; user decides on reclassification"
-        except (Fatal, Retryable, OverContext, QuotaExhausted, RateMismatch) as e:
+        except (Fatal, Retryable, OverContext, QuotaExhausted, ProviderMismatch) as e:
             row.update(status="ping_failed", error=str(e)[:500]); report.append(row); continue
         row["probes"] = {}
         for b, (cid, p) in largest.items():
@@ -89,7 +89,7 @@ def main():
                                     "usage": o.get("usage")}
             except OverContext as e:
                 row["probes"][b] = {"case_id": cid, "prompt_chars": len(probe), "over_context": str(e)[:300], "fits": False}
-            except (Fatal, Retryable, QuotaExhausted, RateMismatch) as e:
+            except (Fatal, Retryable, QuotaExhausted, ProviderMismatch) as e:
                 row["probes"][b] = {"case_id": cid, "error": str(e)[:300]}
         report.append(row)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

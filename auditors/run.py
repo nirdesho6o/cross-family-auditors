@@ -57,7 +57,7 @@ class Fatal(Exception):
     pass
 
 
-class RateMismatch(Exception):
+class ProviderMismatch(Exception):
     """The billed cost is not the pinned provider's listed rate. The call is charged, so it is never retried
     (PREREG s11 2026-12-25)."""
 
@@ -112,7 +112,7 @@ def refuse_unfrozen(path):
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 CREDIT_FLOOR_USD = 0.10
-EXIT_STOPPED = 3                                 # exit code of a run stopped by a quota, by credit or by rate mismatches
+EXIT_STOPPED = 3                                 # exit code of a run stopped by a quota, by credit or by provider mismatches
 
 
 def openrouter_credit():
@@ -223,18 +223,18 @@ def provider_rate_check(exp, usage):
 
 
 def check_provider(m, o):
-    """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is a retryable error,
-    never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
-    listed rates (a wrong rate raises RateMismatch, not retried since 2026-12-25): on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates."""
+    """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
+    listed rates: on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates. A wrong
+    name or rate raises ProviderMismatch, which is not retried (s11 2026-12-25)."""
     exp = m.get("expected_provider")
     if not exp:
         return None, None
     served = o.get("provider")
     if served != exp["name"]:
-        raise Retryable(f"WRONG_PROVIDER: served by {served!r}, pinned {exp['name']!r}")
+        raise ProviderMismatch(f"WRONG_PROVIDER: served by {served!r}, pinned {exp['name']!r}")
     rate = provider_rate_check(exp, o.get("usage"))
     if rate is False:
-        raise RateMismatch(f"WRONG_PROVIDER_RATE: billed {o['usage'].get('cost')} is not {exp['name']}'s listed rate "
+        raise ProviderMismatch(f"WRONG_PROVIDER_RATE: billed {o['usage'].get('cost')} is not {exp['name']}'s listed rate "
                         f"for usage {json.dumps({k: o['usage'].get(k) for k in ('prompt_tokens', 'completion_tokens')})}")
     return served, rate
 
@@ -280,7 +280,7 @@ def openai_chat(m, prompt, temperature):
         raise Retryable(repr(e))
     try:
         served, rate = check_provider(m, o)
-    except (Retryable, RateMismatch) as e:
+    except (Retryable, ProviderMismatch) as e:
         e.billing = billing(o.get("usage"), o.get("provider"))
         raise
     ch = (o.get("choices") or [{}])[0]
@@ -327,7 +327,7 @@ def append(rec, path=RAW):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if is_blind(path):
         return append_blind(rec, path)
-    with _lock, open(path, "a") as f:
+    with _lock, _FileLock(path), open(path, "a") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
@@ -384,9 +384,9 @@ def done_keys(path):
             for r in load_keys(path) if r["status"] in ("ok", "over_context")}
 
 
-# ---------------------------------------------------------------- attempt log and rate-mismatch stop (s11 2026-12-25)
+# ---------------------------------------------------------------- attempt log and provider-mismatch stop (s11 2026-12-25)
 
-RATE_MISMATCH_STOP = 3                           # skipped cases of one model, both replicates together
+MISMATCH_STOP = 3    # mismatched calls (wrong provider name or rate) of one model: all replicates, DeepSWE and BFCL re-run
 
 
 def attempts_path(path):
@@ -404,19 +404,37 @@ def log_attempt(m, rec, attempt, outcome, path, bill=None, error=None):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")          # one short append per line, also across processes
 
 
-def rate_mismatched(path, name, sh):
-    """(case_id, replicate) of a model's cases skipped for a rate mismatch, in every replicate file of the folder.
-    Read from the key file where the folder is blind. Records from before the rule (status error) count too."""
-    out, done, d = set(), set(), os.path.dirname(path)
-    for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl"))):
-        for r in (load_keys(p) if is_blind(p) else map(json.loads, open(p))):
-            if r["model"] == name and r.get("settings_hash") == sh:
-                k = (r["case_id"], r.get("replicate", 1))
-                if r["status"] == "ok":
+def mismatches(path, name, sh):
+    """(calls, skipped): the number of a model's calls that ended in a provider mismatch, and {(benchmark folder, case_id,
+    replicate): mismatched calls} for its cases still without an answer. Counted over every replicate file of the folder,
+    and over results/deepswe/ and results/rerouted/ together. Key files are read where the folder is blind. Records from
+    before the rule (status error) count too."""
+    d = os.path.dirname(os.path.abspath(path))
+    pair = [os.path.abspath(x) for x in (DEEPSWE_DIR, REROUTED_DIR)]
+    calls, n, done = 0, {}, set()
+    for d in (pair if d in pair else [d]):
+        for p in sorted(glob.glob(os.path.join(d, "raw*.jsonl"))):
+            if is_blind(p):
+                recs = load_keys(p)
+            else:
+                with _FileLock(p):
+                    recs = [json.loads(l) for l in open(p) if l.strip()]
+            for r in recs:
+                if r["model"] != name or r.get("settings_hash") != sh:
+                    continue
+                k = (d, r["case_id"], r.get("replicate", 1))
+                if r["status"] in ("ok", "over_context"):
                     done.add(k)
-                elif r["status"] == "rate_mismatch" or (r.get("error") or "").startswith("WRONG_PROVIDER_RATE"):
-                    out.add(k)
-    return out - done
+                elif r["status"] == "provider_mismatch" or (r.get("error") or "").startswith("WRONG_PROVIDER"):
+                    calls += 1
+                    n[k] = n.get(k, 0) + 1
+    return calls, {k: c for k, c in n.items() if k not in done}
+
+
+def skipped_here(path, name, sh, replicate):
+    """{case_id: mismatched calls} of the cases of one file still skipped for a provider mismatch."""
+    d = os.path.dirname(os.path.abspath(path))
+    return {c: n for (f, c, r), n in mismatches(path, name, sh)[1].items() if f == d and r == replicate}
 
 
 # ---------------------------------------------------------------- one call
@@ -438,7 +456,7 @@ def _wait_turn(m, sleep):
 
 
 def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, replicate=1, mismatched=None):
-    """mismatched: set of (case_id, replicate) already skipped for a rate mismatch; stop is set at RATE_MISMATCH_STOP."""
+    """mismatched: list with one entry per mismatched call of this model so far; stop is set at MISMATCH_STOP."""
     if stop is not None and stop.is_set():
         return {"case_id": case["case_id"], "status": "skipped_quota", "parsed": None}
     prompt = render(case)
@@ -477,12 +495,12 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
                 rec.update(served_provider=out.get("served_provider"), provider_rate_check=out.get("provider_rate_check"),
                            billed_cost=(out.get("usage") or {}).get("cost"))
             break
-        except RateMismatch as e:
-            log_attempt(m, rec, attempt, "rate_mismatch", path, getattr(e, "billing", None), str(e))
-            rec.update(status="rate_mismatch", attempt=attempt, error=str(e)[:2000], parsed=None, retryable=False)
+        except ProviderMismatch as e:
+            log_attempt(m, rec, attempt, "provider_mismatch", path, getattr(e, "billing", None), str(e))
+            rec.update(status="provider_mismatch", attempt=attempt, error=str(e)[:2000], parsed=None, retryable=False)
             if mismatched is not None:
-                mismatched.add((case["case_id"], replicate))
-                if len(mismatched) >= RATE_MISMATCH_STOP and stop is not None:
+                mismatched.append(case["case_id"])
+                if len(mismatched) >= MISMATCH_STOP and stop is not None:
                     stop.set()
             break
         except QuotaExhausted as e:
@@ -515,20 +533,22 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
     return rec
 
 
-def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print, replicate=1):
-    """Returns the models stopped by a quota, by credit or by rate mismatches. Cases skipped for a rate mismatch are not
-    called again."""
+def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print, replicate=1, reattempt=False):
+    """Returns the models stopped by a quota, by credit or by provider mismatches. A case skipped for a mismatch is not
+    called again, except once with reattempt=True (the end of the model's run; only those cases are called then)."""
     done, blind, stopped = done_keys(path), is_blind(path), []
     for name in models:
         m = cfg[name]
         sh = settings_hash(m)
-        bad = rate_mismatched(path, name, sh) if m.get("expected_provider") else set()
+        bad = [None] * mismatches(path, name, sh)[0] if m.get("expected_provider") else []
+        skipped = skipped_here(path, name, sh, replicate) if m.get("expected_provider") else {}
         todo = [c for c in cases if (name, c["case_id"], prompt_hash(render(c)), sh, replicate) not in done]
         n_done = len(cases) - len(todo)
-        todo = [c for c in todo if (c["case_id"], replicate) not in bad]
-        log(f"{name}: {n_done} cached, {len(todo)} to call" + (f", {len(bad)} skipped for a rate mismatch" if bad else ""))
-        if len(bad) >= RATE_MISMATCH_STOP:
-            log(f"{name}: RATE MISMATCH on {len(bad)} cases (limit {RATE_MISMATCH_STOP}) - no call made")
+        todo = [c for c in todo if (skipped.get(c["case_id"]) == 1 if reattempt else c["case_id"] not in skipped)]
+        log(f"{name}: {n_done} cached, {len(todo)} to call" + (f", {len(skipped)} skipped for a provider mismatch" if skipped else "")
+            + (" (re-attempt of skipped cases)" if reattempt else ""))
+        if len(bad) >= MISMATCH_STOP:
+            log(f"{name}: PROVIDER MISMATCH on {len(bad)} calls (limit {MISMATCH_STOP}) - no call made")
             stopped.append(name)
             continue
         stop = threading.Event()
@@ -537,9 +557,9 @@ def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print,
         for rec in recs:
             if rec["status"] != "skipped_quota":
                 log(f"  {rec['case_id']} {rec['status']}" + ("" if blind else f" parsed={rec.get('parsed')}")
-                    + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted", "rate_mismatch") else ""))
-        if len(bad) >= RATE_MISMATCH_STOP:
-            log(f"{name}: RATE MISMATCH on {len(bad)} cases (limit {RATE_MISMATCH_STOP}) - stopped; do not re-run")
+                    + (f" err={rec.get('error', '')[:120]}" if rec["status"] in ("error", "quota_exhausted", "provider_mismatch") else ""))
+        if len(bad) >= MISMATCH_STOP:
+            log(f"{name}: PROVIDER MISMATCH on {len(bad)} calls (limit {MISMATCH_STOP}) - stopped; do not re-run")
             stopped.append(name)
         elif stop.is_set():
             left = sum(r["status"] in ("skipped_quota", "quota_exhausted") for r in recs)
@@ -592,6 +612,7 @@ def main():
     ap.add_argument("--raw", help="cache file (default results/raw.jsonl; with --routes: results/deepswe/ or results/rerouted/, "
                     "raw.jsonl or raw_rep2.jsonl); use a separate file for exploratory re-runs")
     ap.add_argument("--routes", action="store_true", help="use the route overrides of PREREG s11 2026-12-24")
+    ap.add_argument("--reattempt", action="store_true", help="call only the cases skipped for a provider mismatch, once each")
     ap.add_argument("--max-tokens", type=int, help="override max_tokens for every model (exploratory re-runs only)")
     ap.add_argument("--replicate", type=int, default=1, help="replicate pass index (1 = primary run); part of the cache key")
     a = ap.parse_args()
@@ -616,7 +637,7 @@ def main():
             p = render(c)
             print(c["case_id"], c["task"], len(p), prompt_hash(p))
         return
-    if run(models, cases, cfg, path=a.raw, replicate=a.replicate):
+    if run(models, cases, cfg, path=a.raw, replicate=a.replicate, reattempt=a.reattempt):
         raise SystemExit(EXIT_STOPPED)
 
 

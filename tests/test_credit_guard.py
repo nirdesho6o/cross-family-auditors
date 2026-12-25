@@ -64,7 +64,20 @@ def test_run_reports_a_credit_stop(monkeypatch, tmp_path):
 
 def test_queue_starts_no_later_step_after_a_credit_stop(monkeypatch):
     calls = []
-    monkeypatch.setattr(Q, "left", lambda *a: (5, 71))
+    monkeypatch.setattr(Q, "left", lambda *a: (5, 0, 0, 71))
     monkeypatch.setattr(Q.subprocess, "run", lambda c, **k: calls.append(c) or subprocess.CompletedProcess(c, R.EXIT_STOPPED))
     Q.main(["nemotron-3-ultra:deepswe:1", "nemotron-3-ultra:deepswe:2"])
     assert len(calls) == 1
+
+
+def test_queue_reattempts_skipped_cases_after_the_models_last_step(monkeypatch):
+    """Skipped cases do not cause extra passes; each file with a skipped case gets one re-attempt step at the end."""
+    calls, state = [], {("m", "deepswe", 1): [71, 0, 0], ("m", "deepswe", 2): [71, 0, 0]}
+    monkeypatch.setattr(Q, "left", lambda m, b, r, cfg: (*state[(m, b, r)], 71))
+    def fake(model, bench, rep, extra=()):
+        calls.append((rep, *extra))
+        state[(model, bench, rep)] = [1, 1, 0 if extra else 1] if rep == 1 else [0, 0, 0]
+        return False
+    monkeypatch.setattr(Q, "step", fake)
+    assert Q.run_steps(list(state), {})
+    assert calls == [(1,), (2,), (1, "--reattempt")]
