@@ -393,6 +393,48 @@ def test_service_tier_is_sent_and_logged(monkeypatch, tmp_path):
         [("ok", "default"), ("provider_mismatch", "priority")]
 
 
+API = {"model_version": "m-1", "returns_service_tier": True, "price_per_m": [1.0, 10.0, 0.1], "unit": "USD"}
+
+
+def _direct(monkeypatch, replies):
+    calls = []
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    def f(req, timeout):
+        calls.append(1)
+        return Resp(json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": "VERDICT: FAIL"}}], "usage": {
+            "prompt_tokens": 100, "completion_tokens": 10, "prompt_tokens_details": {"cached_tokens": 40}},
+            **replies[min(len(calls), len(replies)) - 1]}).encode())
+    monkeypatch.setenv("FAKE_KEY_FOR_TEST", "k")
+    monkeypatch.setattr(R.urllib.request, "urlopen", f)
+    return calls
+
+
+def test_direct_api_pins_model_and_tier_and_logs_list_cost(monkeypatch, tmp_path):
+    """PREREG s11 2026-12-27: APIs without provider name and cost. Wrong model ID or tier: no retry, skipped, stop at 3."""
+    p = str(tmp_path / "raw.jsonl")
+    m = _cfg(expected_api=API, concurrency=1)
+    assert R.settings_hash(m) == R.settings_hash(_cfg())
+    calls = _direct(monkeypatch, [{"model": "m-1", "service_tier": "default"}, {"model": "m-2", "service_tier": "default"},
+                                  {"model": "m-1", "service_tier": "priority"}, {"model": "m-1"}])
+    cases = [{**CASES[0], "case_id": f"c{i}"} for i in range(6)]
+    go = lambda **k: R.run(["fake"], cases, {"fake": m}, None, p, nosleep, log=lambda *a: None, **k)
+    assert go() == ["fake"] and len(calls) == 4 and go(reattempt=True) == ["fake"] and len(calls) == 4
+    a = lines(R.attempts_path(p))
+    assert [x["outcome"] for x in a] == ["ok"] + ["provider_mismatch"] * 3
+    assert all(x["list_cost"] == pytest.approx((60 * 1 + 40 * 0.1 + 10 * 10) / 1e6) and x["list_cost_unit"] == "USD" for x in a)
+    assert lines(p)[0]["service_tier"] == "default" and "list_cost" in lines(p)[0]
+
+
+def test_direct_api_without_a_tier_field(monkeypatch, tmp_path):
+    p = str(tmp_path / "raw.jsonl")
+    m = _cfg(expected_api={**API, "returns_service_tier": False}, concurrency=1)
+    _direct(monkeypatch, [{"model": "m-1"}, {"model": "m-1", "service_tier": "flex"}])
+    R.run(["fake"], CASES[:2], {"fake": m}, None, p, nosleep, log=lambda *a: None)
+    assert [r["status"] for r in lines(p)] == ["ok", "provider_mismatch"]
+
+
 def test_provider_rate_check_counts_cached_tokens():
     u = {"prompt_tokens": 1000, "completion_tokens": 100, "prompt_tokens_details": {"cached_tokens": 800},
          "cost": (200 * 0.3 + 800 * 0.06 + 100 * 1.2) / 1e6}

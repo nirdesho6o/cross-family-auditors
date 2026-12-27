@@ -222,11 +222,34 @@ def provider_rate_check(exp, usage):
     return abs(usage["cost"] - want) <= 0.01 * want + 1e-8
 
 
+def check_api(exp, o):
+    """PREREG s11 2026-12-27: OpenAI, Adaption and Meta return neither a provider name nor a billed cost. The response must
+    name the pinned model ID, and any service tier it names must be 'default' (another tier has another price)."""
+    if o.get("model") != exp["model_version"]:
+        raise ProviderMismatch(f"WRONG_PROVIDER_MODEL: response names {o.get('model')!r}, pinned {exp['model_version']!r}")
+    tier = o.get("service_tier")
+    if tier != "default" and (tier is not None or exp["returns_service_tier"]):
+        raise ProviderMismatch(f"WRONG_PROVIDER_RATE: service tier {tier!r}, pinned 'default'")
+
+
+def list_cost(m, usage):
+    """{'list_cost', 'list_cost_unit'}: tokens x the provider's list prices, for APIs that report no cost; else {}."""
+    exp, u = m.get("expected_api"), usage or {}
+    if not exp or u.get("prompt_tokens") is None or u.get("completion_tokens") is None:
+        return {}
+    cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
+    p_in, p_out, p_cache = exp["price_per_m"]
+    return {"list_cost": round(((u["prompt_tokens"] - cached) * p_in + cached * p_cache + u["completion_tokens"] * p_out) / 1e6, 10),
+            "list_cost_unit": exp["unit"]}
+
+
 def check_provider(m, o):
     """PREREG s11 2026-12-15 pinning, enforced: a response not served by the pinned provider is never an ok record. 'Served by' needs both the response's provider field and a billed cost at that provider's
     listed rates: on 2026-12-15 the router's provider field said Fireworks on calls billed at baseten's rates. A wrong
     name or rate raises ProviderMismatch, which is not retried (s11 2026-12-25)."""
     exp = m.get("expected_provider")
+    if m.get("expected_api"):
+        check_api(m["expected_api"], o)
     if not exp:
         return None, None
     served = o.get("provider")
@@ -281,7 +304,7 @@ def openai_chat(m, prompt, temperature):
     try:
         served, rate = check_provider(m, o)
     except (Retryable, ProviderMismatch) as e:
-        e.billing = billing(o.get("usage"), o.get("provider"), o.get("service_tier"))
+        e.billing = {**billing(o.get("usage"), o.get("provider"), o.get("service_tier")), **list_cost(m, o.get("usage"))}
         raise
     ch = (o.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
@@ -481,8 +504,8 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
             out = adapter(m, prompt, temperature)
             parsed = parse(out["text"])
             note = None
-            log_attempt(m, rec, attempt, "ok", path, billing(out.get("usage"), out.get("served_provider"),
-                                                              out.get("service_tier")))
+            log_attempt(m, rec, attempt, "ok", path, {**billing(out.get("usage"), out.get("served_provider"),
+                                                                 out.get("service_tier")), **list_cost(m, out.get("usage"))})
             if out.get("finish_reason") == "length":
                 parsed, note = "invalid", "finish_reason=length (output truncated)"
             rec.update(status="ok", attempt=attempt, temperature_sent=temperature, temperature_note=temp_note,
@@ -497,6 +520,8 @@ def call_one(m, case, adapter=None, path=RAW, sleep=time.sleep, stop=None, repli
             if out.get("served_provider") is not None or m.get("expected_provider"):
                 rec.update(served_provider=out.get("served_provider"), provider_rate_check=out.get("provider_rate_check"),
                            billed_cost=(out.get("usage") or {}).get("cost"), service_tier=out.get("service_tier"))
+            if m.get("expected_api"):
+                rec.update(service_tier=out.get("service_tier"), **list_cost(m, out.get("usage")))
             break
         except ProviderMismatch as e:
             log_attempt(m, rec, attempt, "provider_mismatch", path, getattr(e, "billing", None), str(e))
@@ -543,8 +568,9 @@ def run(models, cases, cfg, adapter=None, path=RAW, sleep=time.sleep, log=print,
     for name in models:
         m = cfg[name]
         sh = settings_hash(m)
-        bad = [None] * mismatches(path, name, sh)[0] if m.get("expected_provider") else []
-        skipped = skipped_here(path, name, sh, replicate) if m.get("expected_provider") else {}
+        pinned = m.get("expected_provider") or m.get("expected_api")
+        bad = [None] * mismatches(path, name, sh)[0] if pinned else []
+        skipped = skipped_here(path, name, sh, replicate) if pinned else {}
         todo = [c for c in cases if (name, c["case_id"], prompt_hash(render(c)), sh, replicate) not in done]
         n_done = len(cases) - len(todo)
         todo = [c for c in todo if (skipped.get(c["case_id"]) == 1 if reattempt else c["case_id"] not in skipped)]

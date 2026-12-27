@@ -4,7 +4,8 @@
   "Each entry replaces the named fields of that model's entry in config/models.json; models not listed keep theirs. reasoning is copied unchanged from config/models.json. min_interval_s is not part of settings_hash.",
   "expected_provider.name of the two HF routes is the router listing's provider_name; the access check confirms the name returned in responses before any case is run.",
   "2026-12-25 (PREREG s11): deepseek-v4-flash requests DeepInfra's standard tier explicitly (request_extra.service_tier, not part of settings_hash).",
-  "2026-12-25 (PREREG s11): nemotron-3-ultra is back on its original route in config/models.json. Its OpenRouter override is kept under 'superseded' (not read by the runner): it is the route of 53 DeepSWE responses and 1 BFCL response kept as sensitivity data."
+  "2026-12-25 (PREREG s11): nemotron-3-ultra is back on its original route in config/models.json. Its OpenRouter override is kept under 'superseded' (not read by the runner): it is the route of 53 DeepSWE responses and 1 BFCL response kept as sensitivity data.",
+  "2026-12-27 (PREREG s11): expected_api pins the six models called on their provider's own API, which returns no provider name and no cost: response model ID, service tier, list prices (input, output, cached input per 1M tokens). Not part of settings_hash."
  ],
  "models": {
   "qwen3.8-27b": {
@@ -70,6 +71,84 @@
   },
   "gemma-4-31b-it": {
    "min_interval_s": 65
+  },
+  "glm-5.2": {
+   "expected_api": {
+    "model_version": "glm-5.2",
+    "returns_service_tier": false,
+    "price_per_m": [
+     1.4,
+     4.4,
+     0.26
+    ],
+    "unit": "credits",
+    "source": "https://docs.adaptionlabs.ai/inference-stacks/models/, read 2026-12-27"
+   }
+  },
+  "glm-5.3-flash": {
+   "expected_api": {
+    "model_version": "glm-5.3-flash",
+    "returns_service_tier": false,
+    "price_per_m": [
+     0.15,
+     0.5,
+     0.03
+    ],
+    "unit": "credits",
+    "source": "https://docs.adaptionlabs.ai/inference-stacks/models/, read 2026-12-27"
+   }
+  },
+  "qwen3.5-397b": {
+   "expected_api": {
+    "model_version": "qwen3.5-397b",
+    "returns_service_tier": false,
+    "price_per_m": [
+     0.55,
+     3.5,
+     0.23
+    ],
+    "unit": "credits",
+    "source": "https://docs.adaptionlabs.ai/inference-stacks/models/, read 2026-12-27"
+   }
+  },
+  "muse-spark-1.3": {
+   "expected_api": {
+    "model_version": "muse-spark-1.3",
+    "returns_service_tier": true,
+    "price_per_m": [
+     1.25,
+     4.25,
+     0.15
+    ],
+    "unit": "USD",
+    "source": "https://ai.developer.meta.com/docs/pricing/, read 2026-12-27"
+   }
+  },
+  "gpt-5.4": {
+   "expected_api": {
+    "model_version": "gpt-5.4-2026-03-05",
+    "returns_service_tier": true,
+    "price_per_m": [
+     2.5,
+     15,
+     0.25
+    ],
+    "unit": "USD",
+    "source": "https://developers.openai.com/api/docs/models/gpt-5.4, read 2026-12-27"
+   }
+  },
+  "gpt-5.4-mini": {
+   "expected_api": {
+    "model_version": "gpt-5.4-mini-2026-03-17",
+    "returns_service_tier": true,
+    "price_per_m": [
+     0.75,
+     4.5,
+     0.075
+    ],
+    "unit": "USD",
+    "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini, read 2026-12-27"
+   }
   }
  },
  "superseded": {
