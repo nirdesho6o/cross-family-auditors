@@ -422,3 +422,68 @@ def pooled_pair(ds, a, b, th, invalid="error"):
 def always_fail_baseline(ds):
     f = ds.labels == "fail"
     return {"accuracy": float(f.mean()), "balanced_accuracy": 0.5, "n": int(len(f))}
+
+
+def p1_disattenuated(d1, d2, same_pairs, cross_pairs, th, invalid="error", cls="fail", not_estimable=(), pairwise=None):
+    """PREREG s11 2026-12-27 (a), sensitivity: mean phi / sqrt(r_a r_b) over the same-family pairs minus the cross-family
+    pairs; r_m = retest phi of model m (d1 run 1, d2 replicate 2). d1, d2: the same cases in the same order. The primary's
+    cases: those every involved model answered in run 1 (pairwise: the model whose missing cases leave only its own pairs).
+    Retained pairs (saturation rule; ceiling estimable) are decided on the full data and held fixed in the bootstrap, where
+    phi and both retests are recomputed. No category."""
+    assert d1.case_ids == d2.case_ids
+    pairs = [("same", tuple(p)) for p in same_pairs] + [("cross", tuple(p)) for p in cross_pairs]
+    involved = sorted({m for _, p in pairs for m in p})
+    keep = d1.answered([m for m in involved if m != pairwise]) & (d1.labels == cls)
+    d1, d2 = d1.subset(keep), d2.subset(keep)
+    E1, E2 = ({m: d.errors(m, invalid) for m in involved} for d in (d1, d2))
+    allidx = np.arange(len(d1.case_ids))
+    retest = {m: math.nan if m in not_estimable else core.phi(E1[m], E2[m]) for m in involved}
+    kept, dropped = {"same": [], "cross": []}, []
+    for kind, (a, b) in pairs:
+        if pair_result(d1, a, b, cls, {**th, "n_boot": 0}, invalid)["saturation_ok"] is not True:
+            dropped.append((kind, (a, b), "saturation"))
+        elif a in not_estimable or b in not_estimable:
+            dropped.append((kind, (a, b), "marked"))
+        elif not (retest[a] > 0 and retest[b] > 0):               # undefined (nan) or <= 0
+            dropped.append((kind, (a, b), "ceiling"))
+        else:
+            kept[kind].append((a, b))
+
+    def ratio(idx, r):
+        def one(a, b):
+            for m in (a, b):
+                if m not in r:
+                    r[m] = core.phi(E1[m][idx], E2[m][idx])
+            return core.phi(E1[a][idx], E1[b][idx]) / math.sqrt(r[a] * r[b]) if r[a] > 0 and r[b] > 0 else math.nan
+        return one
+
+    def make_stat(disattenuate, tally=None):
+        def stat(idx):
+            one = ratio(idx, {}) if disattenuate else lambda a, b: core.phi(E1[a][idx], E1[b][idx])
+            sp, cp = [one(*p) for p in kept["same"]], [one(*p) for p in kept["cross"]]
+            if tally is not None:
+                for p, x in zip(kept["cross"], cp):
+                    tally[p] += not math.isfinite(x)
+            cp = [x for x in cp if math.isfinite(x)]
+            if not sp or not cp or not all(map(math.isfinite, sp)):
+                return math.nan
+            return float(np.mean(sp) - np.mean(cp))
+        return stat
+
+    full = ratio(allidx, {})
+    rows = [{"kind": k, "pair": p, "phi": core.phi(E1[p[0]], E1[p[1]]), "ratio": full(*p),
+             "ceiling": math.sqrt(retest[p[0]] * retest[p[1]])} for k in ("same", "cross") for p in kept[k]]
+    res = {"class": cls, "invalid": invalid, "n_cases": len(allidx), "n_findings": int(len(np.unique(d1.findings))),
+           "n_same": len(same_pairs), "n_cross": len(cross_pairs), "kept": kept, "dropped": dropped, "retest": retest,
+           "pairs": rows, "estimable": bool(kept["same"] and kept["cross"]),
+           "difference": make_stat(True)(allidx), "phi_difference": make_stat(False)(allidx)}
+    if th["n_boot"] and res["estimable"]:
+        method = th.get("ci_method", "percentile")
+        tally = {p: 0 for p in kept["cross"]}
+        for key, dis in (("", True), ("phi_", False)):
+            for level in ("findings", "cases"):
+                res[f"{key}ci_{level}"] = core.boot_ci(
+                    make_stat(dis, tally if dis and level == "findings" else None), len(allidx), d1.findings, th["n_boot"],
+                    th["seed"], level, method, jack_stat=make_stat(dis))
+        res["cross_undefined_share"] = {p: n / th["n_boot"] for p, n in tally.items() if n}
+    return res

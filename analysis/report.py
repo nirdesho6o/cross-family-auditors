@@ -33,6 +33,7 @@ MAJORITY = ["glm-5.2", "qwen3.5-397b", "deepseek-v4-flash", "gemini-3.5-flash", 
 SAME_PAIRS = [("glm-5.2", "glm-5.3-flash"), ("qwen3.5-397b", "qwen3.8-27b")]
 EXPLORATORY_PAIR = ("gemini-3.5-flash", "gemma-4-31b-it")
 RETEST_NOT_ESTIMABLE = {"gemma-4-31b-it"}     # PREREG s11 2026-12-26: replicate 2 repeats replicate 1
+NOT_TEMPERATURE_0 = {"gpt-5.4", "gpt-5.4-mini", "gemini-3.5-flash"}     # PREREG s11 2026-12-27 (b)
 ALWAYS_ON = ["gemini-3.5-flash", "gemma-4-31b-it", "muse-spark-1.3"]   # cannot toggle reasoning (config)
 # PREREG s11 2026-12-15: pre-registered secondaries over the 14 models
 MAJORITY7 = MAJORITY + ["gpt-5.4", "mistral-large-4-0"]
@@ -578,7 +579,62 @@ def build(run1, rep2, th, cap32k_subs=None, pilot=True, old_route=None, ultra_fi
         L += route_lines((full1, full2), old_route, flagged, th, pilot, ext)
     if ultra_fill is not None:
         L += ultra_fill_lines(ultra_fill, flagged, th, pilot)
+    if not pilot:                                   # PREREG s11 2026-12-27: population BFCL + DeepSWE
+        L += p1_sensitivity_lines(ans, rans, th, pilot, ext)
     return "\n".join(L) + "\n"
+
+
+def disattenuated_lines(r, title):
+    name = lambda p: f"{p[0]} / {p[1]}"
+    nk = dict(n=r["n_cases"], k=r["n_findings"])
+    n_kept = {k: len(v) for k, v in r["kept"].items()}
+    out = [f"**{title}** — no category (sensitivity).", "",
+           f"{r['class'].upper()} class: {r['n_cases']} cases, {r['n_findings']} findings. Pairs kept: {n_kept['same']} of {r['n_same']} "
+           f"same-family, {n_kept['cross']} of {r['n_cross']} cross-family. Dropped, each under the first reason that applies:"]
+    for why, text in (("saturation", "saturation rule"), ("marked", "retest marked not estimable (" + ", ".join(sorted(RETEST_NOT_ESTIMABLE)) + ")"),
+                      ("ceiling", "retest phi undefined or not above 0")):
+        by = {k: [name(p) for kind, p, w in r["dropped"] if kind == k and w == why] for k in ("same", "cross")}
+        out.append(f"- {text}: {len(by['same'])} same-family ({', '.join(by['same']) or 'none'}); "
+                   f"{len(by['cross'])} cross-family ({', '.join(by['cross']) or 'none'})")
+    if not r["estimable"]:
+        return out + ["", "Result: **not estimable** (no same-family or no cross-family pair left).", ""]
+    out += ["", f"Difference in phi / ceiling (mean same − mean cross) = {f(r['difference'])}, findings-level 95% CI "
+            f"{fci(r.get('ci_findings'), **nk)}; case-level CI {fci(r.get('ci_cases'), **nk)}. Ordinary phi difference on the same "
+            f"pairs = {f(r['phi_difference'])}, findings-level 95% CI {fci(r.get('phi_ci_findings'), **nk)}; case-level CI "
+            f"{fci(r.get('phi_ci_cases'), **nk)}.", "",
+            "Cross pairs undefined in findings-level resamples (left out of that resample's cross mean): "
+            + (", ".join(f"{name(p)} {v:.1%}" for p, v in (r.get("cross_undefined_share") or {}).items()) or "none") + ".", "",
+            "| pair | type | phi | ceiling | phi / ceiling |", "|---|---|---|---|---|"]
+    return out + [f"| {name(p['pair'])} | {p['kind']} | {f(p['phi'])} | {f(p['ceiling'])} | {f(p['ratio'])} |" for p in r["pairs"]] + [""]
+
+
+def without_models(pairs, models):
+    return [p for p in pairs if not set(p) & set(models)]
+
+
+def p1_sensitivity_lines(ans, rans, th, pilot, ext):
+    """PREREG s11 2026-12-27: (a) disattenuated P1, (b) P1 without the models known not to run at temperature 0."""
+    L = ["## 9. Sensitivity: P1 and retest noise, P1 and temperature (PREREG §11 2026-12-27)", "",
+         "Sections 2–4 decide. (a) divides each pair's phi by its retest ceiling sqrt(r_a·r_b); ratios are not capped at 1, and many "
+         "identical replicate answers make a retest, and so a ceiling, too high. (b) drops " + ", ".join(sorted(NOT_TEMPERATURE_0))
+         + "; the remaining models are those not known to ignore temperature 0, not models shown to honour it.", ""]
+    sets = [("P1", SAME_PAIRS, list(itertools.combinations(MAJORITY, 2)), None)]
+    if ext:
+        sets.append(("P1-extended", *extended_pair_sets(), P.PAIRWISE_MODEL))
+    hows = (("error", "invalid = error"), ("exclude", "invalid excluded"))
+    for name, same, cross, pairwise in sets:
+        for inv, how in hows:
+            L += disattenuated_lines(P.p1_disattenuated(ans, rans, same, cross, th, inv, not_estimable=RETEST_NOT_ESTIMABLE,
+                                                        pairwise=pairwise),
+                                     f"Sensitivity (a), disattenuated — {name}, FAIL class, answerable cases, {how}")
+    tag = "Sensitivity (b), without the models known not to run at temperature 0"
+    L += p1_both(ans, [m for m in MAJORITY if m not in NOT_TEMPERATURE_0], th, f"{tag} — P1, FAIL class, answerable cases", pilot)
+    if ext:
+        same, cross = (without_models(x, NOT_TEMPERATURE_0) for x in extended_pair_sets())
+        for inv, how in hows:
+            L += p1_extended_lines(P.p1_extended(ans, same, cross, th, invalid=inv, pilot=pilot),
+                                   f"{tag} — P1-extended, FAIL class, answerable cases, {how}")
+    return L
 
 
 def sensitivity_lines(full, th, n_flagged, pilot, ext):

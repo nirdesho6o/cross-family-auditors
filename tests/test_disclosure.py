@@ -111,7 +111,11 @@ def test_everything_before_section_6_equals_a_report_without_the_flagged_cases(m
     got = RP.build(r1, r2, TH, capped, pilot=pilot)
     want = RP.build(_drop(r1, flags), _drop(r2, flags), TH, capped, pilot=pilot)
     RP.CI_NOTES.clear()
-    body = lambda t: t[t.index("## 2. P1"):].split("## 6. Sensitivity")[0]
+    def body(t):                                 # everything from section 2 on, section 6 cut out: section 9 (P1 sensitivity,
+        t = t[t.index("## 2. P1"):]              # s11 2026-12-27) must not see the flagged cases either
+        before, _, six = t.partition("## 6. Sensitivity")
+        return before + ("## 9. " + six.split("## 9. ")[1] if "## 9. " in six else "")
+    assert ("## 9. " in got) == ("## 9. " in want) == (not pilot)
     assert body(got) == body(want) and "## 6. Sensitivity" not in want
     assert f"{int(flags.sum())} DeepSWE cases whose submission text" in got
 
@@ -130,8 +134,9 @@ def test_section_6_uses_all_answerable_cases(monkeypatch, tmp_path):
     text = RP.build(r1, r2, TH, pilot=False)
     n = int((flags & r1.answerable).sum())
     assert n > 0
-    for name, k in (("p1", 2), ("p1_extended", 2), ("p2", 4), ("p3", 4)):       # the last k calls are section 6
-        assert seen[name][-k:] == [n] * k and set(seen[name][:-k]) == {0}, (name, seen[name])
+    # the last k calls before the j of section 9 (P1 sensitivity, without the flagged cases) are section 6
+    for name, k, j in (("p1", 2, 2), ("p1_extended", 2, 2), ("p2", 4, 0), ("p3", 4, 0)):
+        assert seen[name][-k - j:] == [n] * k + [0] * j and set(seen[name][:-k - j]) == {0}, (name, seen[name])
     assert text.count("Sensitivity (self-disclosing cases included) — ") >= 12
 
 
